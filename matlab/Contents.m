@@ -16,7 +16,7 @@
 % Building blocks (for custom pipelines)
 %   mnbs_edgestat_group - Edge-by-layer Welch or paired t statistics.
 %   mnbs_edgestat_glm   - Edge-by-layer GLM t or F statistics.
-%   mnbs_components     - Connected components of region-layer sites.
+%   mnbs_components     - Connected components of nodes across layers.
 %   mnbs_permute        - Permutation null, two-sample and paired designs.
 %   mnbs_permute_glm    - Permutation null, general linear model.
 %   mnbs_summarize      - Corrected p-values and a component summary.

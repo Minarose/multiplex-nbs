@@ -5,6 +5,7 @@ import math
 import os
 import re
 from pathlib import Path
+from statistics import median
 from tempfile import NamedTemporaryFile
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
@@ -13,7 +14,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 from tkinter import font
 
-from .io import refresh_report, result_csv, result_mat, result_text, validate_alpha
+from .io import EXTENT_NOTE, extent_unit, refresh_report, result_csv, result_mat, result_text, validate_alpha
 from .native_figures import mix as _mix
 
 
@@ -40,9 +41,112 @@ FIGURE = {
                  ramp=("#3a3a3a", "#585858", "#7a7a7a", "#a0a0a0", "#c8c8c8", "#ececec")),
 }
 
+# Component colours for the Node × layer grid: four shades for 1, 2, 3 and 4+ connections, always
+# light to dark. In the dark theme the darkest shade stays light enough to stand out from the grid.
+# The order keeps neighbouring colours distinct for readers with colour-vision deficiency.
+APP_RAMPS = {
+    "dark": (("#97d2cc", "#59b8ae", "#2b998e", "#1e6a63"), ("#ccbcf0", "#ae93e6", "#8e6ece", "#634d8f"),
+             ("#ecb29d", "#e18462", "#c85d36", "#8b4126"), ("#adc6f7", "#7ca4f2", "#5482dc", "#3a5a99"),
+             ("#e8c48e", "#d9a14b", "#bf7f1c", "#855813"), ("#eab0cc", "#dd80ae", "#c3588e", "#883d63"),
+             ("#bfcf97", "#99b259", "#75922b", "#51661e")),
+    "light": (("#94cdc8", "#40a69c", "#00796c", "#00443e"), ("#c8b8e7", "#9e80d5", "#6e4baf", "#3e2a64"),
+              ("#e6b2a0", "#d37655", "#ac3f19", "#62240e"), ("#aec3ef", "#6f93e2", "#3762be", "#20386c"),
+              ("#e7c694", "#d59940", "#af6900", "#643c00"), ("#e5afc9", "#d1709f", "#ab3870", "#612040"),
+              ("#c1ce9b", "#90a74d", "#5e7910", "#364509")),
+}
+PAPER_RAMPS = (
+    ("#fdc08c", "#fd8d3c", "#d94801", "#7f2704"), ("#9ecae1", "#4292c6", "#2171b5", "#08306b"),
+    ("#a1d99b", "#41ab5d", "#238b45", "#005a32"), ("#bcbddc", "#807dba", "#6a51a3", "#3f007d"),
+    ("#fcae91", "#fb6a4a", "#cb181d", "#67000d"), ("#a4e6ea", "#4fd2da", "#1ba0a9", "#0f5a60"),
+    ("#e6a4da", "#da4fc2", "#a91b91", "#600f52"),
+)
+# Shades for the components that are not selected when one is highlighted.
+QUIET_RAMPS = {"dark": ("#87918e", "#727c79", "#5f6866", "#4e5755"), "light": ("#d0d9d7", "#b5c1be", "#96a4a1", "#768581")}
+MONO_RAMP = ("#ececec", "#c0c0c0", "#949494", "#6a6a6a")
+COLOUR_SCHEMES = ("Palette 1 (teal)", "Palette 2 (orange)", "Highlight selected")
+
 # The same palette is used for the live Canvas and its exported figure.
 DEFAULT_COLORS = {"plot": "#10251f", "fg": "#f1faf6", "muted": "#c1d4cb",
                   "accent": "#78e6b7", "other": "#536c60"}
+
+
+def _colour_slots(components, slots):
+    """Give each shown component a colour number, keeping the numbers already handed out."""
+    slots = dict(slots)
+    shown = [c["id"] for c in components]
+    for key in shown:
+        used = {slots[k] for k in shown if k != key and k in slots}
+        if key not in slots or slots[key] in used:
+            slots[key] = next(n for n in range(len(shown) + 1) if n not in used)
+    return slots
+
+
+def _component_ramps(ids, slots, scheme, theme, selected):
+    """Return each component's four shades and whether only the selected one is coloured."""
+    families = PAPER_RAMPS if scheme == COLOUR_SCHEMES[1] else APP_RAMPS[theme]
+    # Beyond the available colours a legend cannot be matched by eye, so one component is highlighted.
+    single = scheme == COLOUR_SCHEMES[2] or any(slots[k] >= len(families) for k in ids)
+    if not single:
+        return {k: families[slots[k]] for k in ids}, False
+    return {k: families[0] if k == selected else QUIET_RAMPS[theme] for k in ids}, True
+
+
+def _count_level(count):
+    return max(0, min(count, 4) - 1)
+
+
+def _threshold_mask(statistic, threshold, tail):
+    return statistic < -threshold if tail == "left" else statistic > threshold
+
+
+def _merged_connections(layer_edges):
+    """Map each unique edge row in the component to its one-based layers."""
+    connections = {}
+    for layer, indices in enumerate(layer_edges, 1):
+        for k in indices:
+            connections.setdefault(k, []).append(layer)
+    return connections
+
+
+def _connection_values(connections, axis, span, colour_by):
+    """Return the connection values and their colour scale, using one-based layer numbers."""
+    if colour_by == "Number of layers":
+        values = {k: len(layers) for k, layers in connections.items()}
+        return values, (1, max(values.values(), default=1), colour_by)
+    ticks = axis["values"]
+    values = {k: median(ticks[layer - 1] for layer in layers) for k, layers in connections.items()}
+    label = colour_by + (f" ({axis['unit']})" if axis["unit"] else "")
+    return values, (ticks[span[0] - 1], ticks[span[-1] - 1], label)
+
+
+def _combined_sites(components, edges, statistic, threshold):
+    """Map one-based sites to (component id, degree), scanning each tail only once."""
+    sites = {}
+    for tail in {c["tail"] for c in components}:
+        owners = {(node, layer): c["id"] for c in components if c["tail"] == tail
+                  for node, layer in c["sites"]}
+        counts = dict.fromkeys(owners, 0)
+        keep = _threshold_mask(statistic, threshold, tail)
+        for col in range(keep.shape[1]):
+            for i, j in edges[keep[:, col]] + 1:
+                a, b = (i, col + 1), (j, col + 1)
+                if a in owners and owners[a] == owners.get(b):
+                    counts[a] += 1
+                    counts[b] += 1
+        sites.update({site: (owners[site], count) for site, count in counts.items()})
+    return sites
+
+
+def _membership_rows(sites, nodes, only_members, totals=None):
+    """Order regions by their earliest shown layer, with nonmembers last."""
+    # The single-component grid retains its original degree tie-break and all-node order.
+    if totals is not None and not only_members:
+        return list(range(1, nodes + 1))
+    first = {}
+    for node, layer in sites:
+        first[node] = min(layer, first.get(node, layer))
+    rows = first if only_members else range(1, nodes + 1)
+    return sorted(rows, key=lambda n: (first.get(n, math.inf), -totals[n - 1] if totals is not None else 0, n))
 
 
 @lru_cache(maxsize=1)
@@ -103,18 +207,18 @@ def component_summary(result, component):
     bins = component["layer_bins"]
     if classic:
         location = f"in input layer {cfg['classic_layer']} ({axis['name']} = {_axis_value(axis, 1)})"
-        unit = "edge" if component["extent"] == 1 else "edges"
+        size = f"{component['extent']} edge{'s' if component['extent'] != 1 else ''} and {component['n_nodes']} nodes"
     else:
         location = f"in {len(bins)} layer{'s' if len(bins) != 1 else ''}"
         if len(bins) > 1:
             location += f" ({axis['name']} from {_axis_value(axis, bins[0])} to {_axis_value(axis, bins[-1])})"
         else:
             location += f" ({axis['name']} = {_axis_value(axis, bins[0])})"
-        unit = "node–layer site" if component["extent"] == 1 else "node–layer sites"
+        size = (f"{component['extent']} nodes" if extent_unit(cfg, len(axis["values"])) == "nodes" else
+                f"{component['n_nodes']} distinct nodes (extent {component['extent']} nodes across layers)")
     alpha, p = result["reporting"]["alpha"], component["p_fwe"]
     status = "significant" if p <= alpha else "nonsignificant"
-    return (f"Component {component['id']} contains {component['extent']} {unit} and "
-            f"{component['n_nodes']} regions {location}. The component was {status} at α = {alpha:g} "
+    return (f"Component {component['id']} contains {size} {location}. The component was {status} at α = {alpha:g} "
             f"(corrected p = {p:.4g}, {_direction(cfg, component['tail'])}).")
 
 
@@ -205,9 +309,9 @@ TABS_STACK = (("profile", "Layer profile"), ("membership", "Node × layer"), ("b
               ("layers", "All layers"), ("null", "Null distribution"))
 TABS_SINGLE = (("brain", "Brain"), ("null", "Null distribution"))
 TAB_HINTS = {
-    "profile": ("Distribution of suprathreshold edges and participating regions across layers, highlighting those "
+    "profile": ("Distribution of suprathreshold edges and participating nodes across layers, highlighting those "
                 "belonging to the selected component."),
-    "membership": "Which regions belong to the component, and in which layers.",
+    "membership": "Which nodes belong to the component, and in which layers.",
     "brain": "The component on a glass brain, one layer at a time. Press Play to step through the layers, or drag the slider.",
     "network": "The component one layer at a time. Press Play to step through the layers, or drag the slider.",
     "layers": "Every layer the component spans, side by side. Click a panel to open that layer in the Brain tab.",
@@ -274,11 +378,11 @@ def null_bins(draws, observed, integer):
 SPEEDS = {"1.5 s per layer": 1500, "1 s per layer": 1000, "0.5 s per layer": 500, "0.25 s per layer": 250, "0.1 s per layer": 100}
 EXPORTS = (
     ("Report", "txt", result_text,
-     "Summary, interpretation notes, every component with its regions and layers, a methods paragraph and all settings."),
+     "Summary, interpretation notes, every component with its nodes and layers, a methods paragraph and all settings."),
     ("Component table", "csv", result_csv,
-     "One row per component: sign, extent, mass, corrected p, member regions and layers. Opens in Excel, R or Python."),
+     "One row per component: sign, extent, mass, corrected p, member nodes and layers. Opens in Excel, R or Python."),
     ("Full results", "json", lambda r: json.dumps(r, allow_nan=False, ensure_ascii=False).encode("utf-8"),
-     "Everything needed to reproduce or re-plot the analysis: settings, each component's region–layer membership, "
+     "Everything needed to reproduce or re-plot the analysis: settings, each component's nodes in every layer, "
      "the edge statistic for every layer and all permutation maxima."),
     ("MATLAB results", "mat", result_mat,
      "The full results for MATLAB, with the edge statistics, edges, permutation maxima and p-values as arrays."),
@@ -324,6 +428,7 @@ class ResultsView(ttk.Frame):
         self.weight = "intensity" if self.cfg.get("metric") == "intensity" else "mass"
         self.axis = self.data["axis"]
         self.layers = len(self.axis["values"])
+        self.extent_unit = extent_unit(self.cfg, self.layers)
         self.edges = np.asarray(self.result["edges"], dtype=int).reshape(-1, 2) - 1
         self.statistic = np.asarray(self.result["statistic"], dtype=float).reshape(len(self.edges), -1)
         self.components = {c["id"]: c for c in self.result["clusters"]}
@@ -344,6 +449,11 @@ class ResultsView(ttk.Frame):
         self.speed = tk.StringVar(self, "0.5 s per layer")
         self.loop = tk.BooleanVar(self, True)
         self.only_members = tk.BooleanVar(self, True)
+        self.all_significant = tk.BooleanVar(self, False)
+        self.merge_layers = tk.BooleanVar(self, False)
+        self.colour_by = tk.StringVar(self, "Component")
+        self.scheme = tk.StringVar(self, COLOUR_SCHEMES[0])
+        self.colour_slots = {}
         self.brain_options = {key: tk.BooleanVar(self, value) for key, value in
                               (("edges", True), ("other", False), ("numbers", self.data["nodes"] <= 40), ("sulci", True))}
         self.title, self.headline, self.meta = tk.StringVar(self), tk.StringVar(self), tk.StringVar(self)
@@ -361,6 +471,20 @@ class ResultsView(ttk.Frame):
         label = ttk.Label(parent, style=style, wraplength=600, justify="left", **options)
         self.wrapped.append((label, share))
         return label
+
+    def _fit_columns(self, event):
+        """Share the table's width: member names take what is left, and no column hides its heading."""
+        *others, last = self.column_widths
+        room = event.width - 4
+        preferred = sum(self.column_widths[key][0] for key in others)
+        least = sum(self.column_widths[key][1] for key in others)
+        share = min(1, max(0, (room - 200 - least) / max(1, preferred - least)))
+        for key in others:
+            wide, need = self.column_widths[key]
+            width = int(need + share * (wide - need))
+            self.tree.column(key, width=width)
+            room -= width
+        self.tree.column(last, width=max(self.column_widths[last][1], room))
 
     def _build(self):
         head = ttk.Frame(self)
@@ -388,16 +512,16 @@ class ResultsView(ttk.Frame):
         if info:
             notice = ttk.Frame(self, style="Notice.TFrame", padding=(16, 10))
             notice.grid(row=row, sticky="ew", pady=(16, 0))
-            self._label(notice, text="Simulated data. " + info.get("simulation_note", ""), style="Notice.TLabel").pack(anchor="w")
+            self._label(notice, text="Simulated data. " + info.get("simulation_note", ""), style="Notice.TLabel", share=.95).pack(anchor="w")
         row += 1
 
         bar = ttk.Frame(self)
         bar.grid(row=row, sticky="ew", pady=(36, 12))
         bar.columnconfigure(0, weight=1)
         ttk.Label(bar, text="Components", style="Heading.TLabel").grid(row=0, column=0, sticky="w")
-        self._label(bar, text="Click a component in the table to show it in the figures and details below. "
+        self._label(bar, text="Choose a component here, or beside the figures below. "
                               "Significant lists the components at or below the cutoff; All adds the rest.",
-                    style="Muted.TLabel", share=.55).grid(row=1, column=0, sticky="w", pady=(6, 0))
+                    style="Muted.TLabel", share=.48).grid(row=1, column=0, sticky="w", pady=(6, 0))
         filters = ttk.Frame(bar)
         self.filters = filters
         segment = ttk.Frame(filters, style="Segment.TFrame", padding=1)
@@ -419,18 +543,34 @@ class ResultsView(ttk.Frame):
         table.grid(row=row, sticky="ew")
         table.columnconfigure(0, weight=1)
         cols = ("id", "sign", "p", "extent", "weight", "nodes", "layers", "members")
-        headings = ("Component", "Sign", "Corrected p", "Extent (edges)" if self.classic else "Extent (sites)",
-                    self.weight.capitalize(), "Regions",
-                    "Input layer" if self.classic else f"{self.axis['name']}", "Member regions")
+        headings = ("Component", "Sign", "Corrected p", f"Extent ({self.extent_unit})",
+                    self.weight.capitalize(), "Distinct nodes",
+                    "Input layer" if self.classic else f"{self.axis['name']}", "Member nodes")
         self.tree = ttk.Treeview(table, columns=cols, show="headings", selectmode="browse", height=5)
+        bold = font.Font(family=self.family, size=11, weight="bold")
+        self.column_widths = {}
         for key, heading, width in zip(cols, headings, (100, 60, 110, 120, 90, 80, 150, 320)):
             self.tree.heading(key, text=heading)
-            self.tree.column(key, width=width, minwidth=50, stretch=key == "members",
+            # Preferred and smallest widths; both show the whole heading.
+            need = max(bold.measure(heading) + 14, 118 if key == "layers" else 0)
+            self.column_widths[key] = max(width, need + 10), need
+            self.tree.column(key, width=self.column_widths[key][0], minwidth=need, stretch=False,
                              anchor="w" if key == "members" else "center")
+        self.tree.bind("<Configure>", self._fit_columns)
         self.tree.grid(row=0, column=0, sticky="ew")
         scroll = ttk.Scrollbar(table, orient="vertical", command=self.tree.yview)
         scroll.grid(row=0, column=1, sticky="ns")
         self.tree.configure(yscrollcommand=scroll.set)
+        # Shown only when the window is too narrow for every column.
+        across = ttk.Scrollbar(table, orient="horizontal", command=self.tree.xview)
+
+        def follow(first, last):
+            across.set(first, last)
+            if float(first) <= 0 and float(last) >= 1:
+                across.grid_remove()
+            else:
+                across.grid(row=1, column=0, sticky="ew")
+        self.tree.configure(xscrollcommand=follow)
         self.tree.bind("<<TreeviewSelect>>", lambda event: self.select())
         row += 1
         self.empty = self._label(self, style="Muted.TLabel")
@@ -440,8 +580,25 @@ class ResultsView(ttk.Frame):
         self.explorer = ttk.Frame(self)
         self.explorer.grid(row=row, sticky="ew", pady=(36, 0))
         self.explorer.columnconfigure(0, weight=1)
-        self.component_title = ttk.Label(self.explorer, style="Heading.TLabel")
-        self.component_title.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 12))
+        # The component can be changed here, beside its figures, as well as in the table above.
+        heading = _flowing(ttk.Frame(self.explorer), gap=20)
+        heading.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 12))
+        self.component_title = ttk.Label(heading, style="Heading.TLabel")
+        self.picker = ttk.Frame(heading)
+        ttk.Label(self.picker, text="Show component", style="Muted.TLabel").grid(row=0, column=0, padx=(0, 10))
+        self.previous = ttk.Button(self.picker, text="◀", style="Compact.TButton", command=lambda: self.step_component(-1))
+        self.previous.grid(row=0, column=1)
+        self.chooser = ttk.Combobox(self.picker, state="readonly", width=34)
+        self.chooser.grid(row=0, column=2, padx=6)
+        self.chooser.bind("<<ComboboxSelected>>", lambda event: self.choose(self.tree.get_children()[self.chooser.current()]))
+        for wheel in ("<MouseWheel>", "<TouchpadScroll>"):
+            try:
+                # Scrolling the page past the menu must not change the component.
+                self.chooser.bind(wheel, lambda event: "break")
+            except tk.TclError:
+                pass
+        self.following = ttk.Button(self.picker, text="▶", style="Compact.TButton", command=lambda: self.step_component(1))
+        self.following.grid(row=0, column=3)
         self.tab_bar = ttk.Frame(self.explorer)
         self.tab_bar.grid(row=1, column=0, columnspan=2, sticky="ew")
         self.tab_buttons = []
@@ -472,7 +629,7 @@ class ResultsView(ttk.Frame):
         tools = ttk.Frame(self.figure_area)
         tools.grid(row=5, sticky="w", pady=(14, 0))
         ttk.Button(tools, text="Save figure (SVG)…", command=self.save_figure).pack(side="left")
-        ttk.Button(tools, text="Member regions", command=self.members).pack(side="left", padx=(10, 0))
+        ttk.Button(tools, text="Member nodes", command=self.members).pack(side="left", padx=(10, 0))
         self.detail = ttk.Frame(self.explorer, style="Card.TFrame", padding=(20, 16, 20, 18))
         row += 1
 
@@ -590,6 +747,10 @@ class ResultsView(ttk.Frame):
         alpha = self.result["reporting"]["alpha"]
         passed = [c for c in rows if c["p_fwe"] <= alpha]
         n = len(passed)
+        self.significant = sorted(passed, key=lambda c: (min(c["layer_bins"]), c["id"]))
+        self.combined_sites = None
+        if n < 2:
+            self.all_significant.set(False)
         name = self.result.get("dataset_name") or getattr(self.app, "name", "")
         self.title.set(f"{n} significant component{'s' if n != 1 else ''}" if n else "No significant components")
         floor = 1 / (1 + self.cfg["n_perm"])
@@ -623,6 +784,7 @@ class ResultsView(ttk.Frame):
                 self.cfg["classic_layer"] if self.classic else
                 f"{_range_label(values, self.axis['unit'])} ({len(values)})", members))
         self.tree.configure(height=max(3, min(8, len(visible))))
+        self.chooser.configure(values=[self._choice(c) for c in visible])
         if visible:
             item = old if old and self.tree.exists(old) else str(visible[0]["id"])
             self.tree.selection_set(item)
@@ -643,12 +805,32 @@ class ResultsView(ttk.Frame):
             return "F"
         return "+" if component["tail"] == "right" else "−"
 
+    def _choice(self, c):
+        where = ""
+        if self.layers > 1:
+            where = " · " + _range_label([self.axis["values"][b - 1] for b in sorted(c["layer_bins"])], self.axis["unit"])
+        return f"Component {c['id']}{where} · p = {c['p_fwe']:.4g}"
+
+    def choose(self, item):
+        """Select a component by its table row, so the table and the figures always agree."""
+        self.tree.selection_set(item)
+        self.tree.focus(item)
+        self.tree.see(item)
+        self.select()
+
+    def step_component(self, increment):
+        rows = self.tree.get_children()
+        index = rows.index(str(self.component["id"])) + increment
+        if 0 <= index < len(rows):
+            self.choose(rows[index])
+
     def select(self, force=False):
         selected = self.tree.selection()
         component = self.components[int(selected[0])] if selected else None
         if component is self.component and not force:
             return
         self.stop()
+        changed = component is not self.component
         self.component = component
         if not component:
             self.explorer.grid_remove()
@@ -659,17 +841,23 @@ class ResultsView(ttk.Frame):
         self.geo = self._geometry(component)
         self.span = sorted(component["layer_bins"])
         self.span_index = 0
-        self.layer.set(self.span[0])
+        if changed:
+            self.layer.set(self.span[0])
         alpha = self.result["reporting"]["alpha"]
         self.component_title.configure(text=f"Component {component['id']}"
                                        + ("" if component["p_fwe"] <= alpha else "  (not significant)"))
+        rows = self.tree.get_children()
+        index = rows.index(selected[0])
+        self.chooser.current(index)
+        self.chooser.selection_clear()
+        self.previous.state(["disabled" if index == 0 else "!disabled"])
+        self.following.state(["disabled" if index == len(rows) - 1 else "!disabled"])
         self._detail(component)
         self._report(component)
         self.change_tab()
 
     def _keep(self, tail):
-        threshold = self.cfg["threshold"]
-        return (self.statistic > threshold) if tail != "left" else (self.statistic < -threshold)
+        return _threshold_mask(self.statistic, self.cfg["threshold"], tail)
 
     def _geometry(self, component):
         keep = self._keep(component["tail"])
@@ -701,9 +889,9 @@ class ResultsView(ttk.Frame):
         labels = self.data["node_labels"]
         rows = [("Corrected p", f"{c['p_fwe']:.4g}" + ("" if c["p_fwe"] <= alpha else " (not significant)")),
                 ("Effect", self._direction(c)),
-                ("Extent", f"{c['extent']} {'edges' if self.classic else 'region–layer sites'}"),
+                ("Extent", f"{c['extent']} {self.extent_unit}"),
                 (self.weight.capitalize(), f"{c.get(self.weight, c['mass']):.4g}"),
-                ("Regions", str(c["n_nodes"]))]
+                ("Distinct nodes", str(c["n_nodes"]))]
         if self.classic:
             rows.append(("Input layer", f"{self.cfg['classic_layer']}"))
         else:
@@ -735,25 +923,28 @@ class ResultsView(ttk.Frame):
         values = [axis["values"][b - 1] for b in c["layer_bins"]]
         symbol = "F" if cfg["stat_type"] == "f" else ("mean" if cfg["stat_type"] == "mean" else "t")
         threshold = f"{symbol} {'< −' if cfg['tail'] == 'left' else '> '}{cfg['threshold']:g}" + (", two-sided" if cfg["tail"] == "both" else "")
-        size = (f"extent = {c['extent']} {'edges' if self.classic else 'region–layer sites'}" if cfg["metric"] == "extent"
+        size = (f"extent = {c['extent']} {self.extent_unit}" if cfg["metric"] == "extent"
                 else f"{cfg['metric']} = {c[cfg['metric']]:.3g}")
         n_edges = sum(len(e) for e in self.geo["edges"])
         where = (f"input layer {cfg['classic_layer']}" if self.classic else
                  f"{axis['name'].lower()} {_range_label(values, axis['unit'])}")
         self.report.set(
             f"A component showing {self._direction(c)} {'was identified' if c['p_fwe'] <= alpha else 'did not reach significance'} "
-            f"(corrected p = {c['p_fwe']:.3g}; {size}; {c['n_nodes']} regions, {n_edges} edge{'s' if n_edges != 1 else ''}; "
+            f"(corrected p = {c['p_fwe']:.3g}; {size}; {c['n_nodes']} distinct nodes, {n_edges} edge{'s' if n_edges != 1 else ''}"
+            f"{' across layers' if len(c['layer_bins']) > 1 else ''}; "
             f"{where}; primary threshold {threshold}; {cfg['n_perm']:,} permutations; {method_name(cfg, self.layers)}).")
-        notes = ["The corrected p-value applies to the component as a whole, not to individual regions, edges or layers."]
+        notes = ["The corrected p-value applies to the component as a whole, not to individual nodes, edges or layers."]
+        if self.extent_unit == "nodes across layers":
+            notes.append(EXTENT_NOTE)
         null = np.asarray(self.result["null_max"], dtype=float)
         if cfg["metric"] == "extent" and len(null):
             sites = self.data["nodes"] * self.layers
             median = float(np.median(null))
             if not self.classic and median / sites > .05:
-                notes.append(f"Chance components are large here (median {median:g} of {sites:,} sites), so components chain "
-                             "readily at this threshold; consider a higher threshold.")
+                notes.append(f"Chance components are large here (median extent {median:g} of {sites:,} nodes across layers), "
+                             "so components chain readily at this threshold; consider a higher threshold.")
         if not self.classic and self.layers > 2 and (len(c["layer_bins"]) == self.layers or c["n_nodes"] >= .5 * self.data["nodes"]):
-            notes.append(f"The component covers {c['n_nodes']} of {self.data['nodes']} regions and {len(c['layer_bins'])} of "
+            notes.append(f"The component covers {c['n_nodes']} of {self.data['nodes']} nodes and {len(c['layer_bins'])} of "
                          f"{self.layers} layers, so it is best described as a distributed effect.")
         if not self.classic:
             notes.append(f"The {axis['name'].lower()} span is descriptive. It is not a corrected estimate of where the effect "
@@ -773,10 +964,31 @@ class ResultsView(ttk.Frame):
         tab = self.tab.get()
         self.tab_hint.configure(text=TAB_HINTS["network" if tab == "brain" and not self.coords else tab])
         if tab == "membership":
-            self._show_row([("Component regions only", self.only_members)])
+            buttons = self._show_row([("Component nodes only", self.only_members),
+                                      ("All significant components", self.all_significant)])
+            if len(self.significant) < 2:
+                buttons["All significant components"].state(["disabled"])
+            # Drawing the figure shows or hides this menu, because the theme can change while the tab is open.
+            self.scheme_menu = ttk.Frame(self.player)
+            ttk.Label(self.scheme_menu, text="Colours", style="Muted.TLabel").grid(row=0, column=0, padx=(0, 10))
+            scheme = ttk.Combobox(self.scheme_menu, textvariable=self.scheme, values=COLOUR_SCHEMES, state="readonly", width=18)
+            scheme.grid(row=0, column=1)
+            scheme.bind("<<ComboboxSelected>>", lambda event: self.draw())
         elif tab == "brain":
+            merged = self.merge_layers.get()
+            options = []
             if self.layers > 1:
-                self._transport(self.player)
+                options.append(("Merge all layers", self.merge_layers))
+                if merged:
+                    self.tab_hint.configure(text="Distinct edges in the selected component across all its layers.")
+                    choices = ("Component", f"Median {self.axis['name']}", "Number of layers")
+                    ttk.Label(self.player, text="Colour by", style="Muted.TLabel").grid(row=0, column=0, padx=(0, 10))
+                    colour = ttk.Combobox(self.player, textvariable=self.colour_by, values=choices, state="readonly",
+                                          width=min(32, max(map(len, choices)) + 2))
+                    colour.grid(row=0, column=1)
+                    colour.bind("<<ComboboxSelected>>", lambda event: self.draw())
+                else:
+                    self._transport(self.player)
             if self.coords:
                 segment = ttk.Frame(self.overlay, style="Segment.TFrame", padding=1)
                 segment.pack()
@@ -785,10 +997,17 @@ class ResultsView(ttk.Frame):
                                     command=self.draw).pack(side="left")
                 self.overlay.place(in_=self.plot, relx=1, x=-8, y=8, anchor="ne")
                 self.overlay.lift()
-                self._show_row([("Component edges", self.brain_options["edges"]),
-                                ("Other edges above threshold", self.brain_options["other"]),
-                                ("Region numbers", self.brain_options["numbers"]),
-                                ("Sulci", self.brain_options["sulci"])])
+            if self.coords or merged:
+                options.append(("Component edges", self.brain_options["edges"]))
+                if not merged:
+                    options.append(("Other edges above threshold", self.brain_options["other"]))
+                options.append(("Node numbers", self.brain_options["numbers"]))
+                if self.coords:
+                    options.append(("Sulci", self.brain_options["sulci"]))
+            if options:
+                buttons = self._show_row(options)
+                if self.layers > 1:
+                    buttons["Merge all layers"].configure(command=self.change_tab)
         for frame in (self.player, self.display):
             (frame.grid if frame.winfo_children() else frame.grid_remove)()
         self.draw()
@@ -799,8 +1018,8 @@ class ResultsView(ttk.Frame):
         ttk.Label(self.display, text="Show", style="Muted.TLabel").grid(row=0, column=0, sticky="nw", padx=(0, 16), pady=(2, 0))
         toggles = _flowing(ttk.Frame(self.display), gap=24, row_gap=6)
         toggles.grid(row=0, column=1, sticky="ew")
-        for label, variable in options:
-            ttk.Checkbutton(toggles, text=label, variable=variable, command=self.draw)
+        return {label: ttk.Checkbutton(toggles, text=label, variable=variable, command=self.draw)
+                for label, variable in options}
 
     def _transport(self, bar):
         """A player bar under the figure: step, play, a slider over the layers, the current value,
@@ -872,15 +1091,15 @@ class ResultsView(ttk.Frame):
         self.bg, self.ink, self.muted, self.grid = p["bg"], p["ink"], p["muted"], p["grid"]
         self.axis_line, self.context, self.comp, self.node = p["axis"], p["context"], p["component"], p["node"]
         self.pt = float(self.tk.call("tk", "scaling"))
-        width = max(420, self.plot.winfo_width())
         self.last_width = self.plot.winfo_width()
+        tab = self.tab.get()
+        width = self.last_width if tab == "membership" and self.last_width > 1 else max(420, self.last_width)
         c = self.plot
         c.configure(background=self.bg)
         c.delete("all")
         self.hover = None
         self.panels = []
-        tab = self.tab.get()
-        if tab == "brain":
+        if tab == "brain" and not self.merge_layers.get():
             self._set_slider(self.layer.get() - 1)
         value = self.axis["values"][self.layer.get() - 1]
         self.layer_text.set(f"{value:g} {self.axis['unit']}".strip())
@@ -895,6 +1114,22 @@ class ResultsView(ttk.Frame):
 
     def measure(self, text, size=11, bold=False):
         return font.Font(family=self.family, size=self.font(size)[1], weight="bold" if bold else "normal").measure(text)
+
+    def _label_lines(self, text, width, size=11, bold=False):
+        """Wrap long labels explicitly so Canvas and SVG use the same line breaks."""
+        while len(text) > 1 and self.measure(text, size, bold) > width:
+            lo, hi = 1, len(text)
+            while hi - lo > 1:
+                mid = (lo + hi) // 2
+                if self.measure(text[:mid], size, bold) <= width:
+                    lo = mid
+                else:
+                    hi = mid
+            split = text.rfind(" ", 1, lo + 1)
+            end = split if split > 0 else lo
+            yield text[:end]
+            text = text[end:].lstrip()
+        yield text
 
     def text(self, x, y, text, anchor="w", size=11, color=None, bold=False, angle=0, tags=()):
         self.plot.create_text(x, y, text=text, anchor=anchor, fill=color or self.ink, angle=angle, tags=tags,
@@ -929,15 +1164,25 @@ class ResultsView(ttk.Frame):
     def _x_ticks(self, left, step, bottom, most=9, center=True):
         """Axis values under a layer axis, thinned so labels never touch."""
         labels = [f"{value:g}" for value in self.axis["values"]]
-        widest = max(self.measure(label) for label in labels) + 16
-        most = max(2, min(most, int(step * self.layers // widest)))
+        right = left + step * self.layers + 18
+        last = 0
         for index in _ticks(self.layers, most):
             x = left + (index + (.5 if center else 0)) * step
+            half = self.measure(labels[index]) / 2
+            tx = min(x, right - half)
+            if tx - half < last:
+                continue
             self.plot.create_line(x, bottom, x, bottom + 6, fill=self.axis_line)
-            self.text(x, bottom + 20, labels[index], anchor="center", color=self.muted)
+            self.text(tx, bottom + 20, labels[index], anchor="center", color=self.muted)
+            last = tx + half + 12
         unit = self.axis["unit"]
-        self.text(left + step * self.layers / 2, bottom + 50, f"{self.axis['name']}{f' ({unit})' if unit else ''}",
-                  anchor="center", size=12, color=self.muted)
+        title = f"{self.axis['name']}{f' ({unit})' if unit else ''}"
+        x, y = left + step * self.layers / 2, bottom + 50
+        for line in self._label_lines(title, right - 12, 12):
+            half = self.measure(line, 12) / 2
+            self.text(min(x, right - half), y, line, anchor="center", size=12, color=self.muted)
+            y += 24
+        return y
 
     def _layout(self, box):
         """Circular region positions inside box = (x0, y0, x1, y1)."""
@@ -980,32 +1225,40 @@ class ResultsView(ttk.Frame):
     def _edge_color(self, stat, threshold, strongest):
         return self._ramp_color(0 if strongest <= threshold else (stat - threshold) / (strongest - threshold))
 
-    def _colour_bar(self, x, y, width, low, high, label):
+    def _colour_bar(self, x, y, width, low, high, label, integers=False):
         """A smooth colour bar with its label and the values at each end and the middle."""
-        self.text(x, y, label, color=self.muted)
-        x += self.measure(label) + 14
-        steps = 64
+        if label:
+            self.text(x, y, label, color=self.muted)
+            x += self.measure(label) + 14
+        steps = 64 if high > low else 1
         for i in range(steps):
             self.plot.create_rectangle(x + width * i / steps, y - 7, x + width * (i + 1) / steps + 1, y + 7,
-                                       fill=self._ramp_color(i / (steps - 1)), outline="")
-        for share, value in ((0, low), (.5, (low + high) / 2), (1, high)):
+                                       fill=self._ramp_color(i / max(1, steps - 1)), outline="")
+        ticks = [(0, low), (1, high)]
+        if high == low:
+            ticks = [(.5, low)]
+        elif not integers or (low + high) % 2 == 0:
+            ticks.insert(1, (.5, (low + high) / 2))
+        for share, value in ticks:
             tx = x + width * share
             self.plot.create_line(tx, y + 7, tx, y + 11, fill=self.pal["axis"])
             self.text(tx, y + 22, f"{value:.3g}", anchor="center", size=10, color=self.muted)
         return x + width
 
-    def _draw_network(self, layer, pos, numbers=True, edge_width=2.2, radius=5.5, small=2.4):
-        active = self.geo["active"][layer - 1]
-        for k in self.geo["edges"][layer - 1]:
+    def _draw_network(self, pos, active, lines, numbers=True, radius=5.5, small=2.4, visible=None):
+        for k, color, width in lines:
             i, j = self.edges[k]
-            self.plot.create_line(*pos[i], *pos[j], fill=self.comp, width=edge_width)
+            if visible is None or (visible[i] and visible[j]):
+                self.plot.create_line(*pos[i], *pos[j], fill=color, width=width)
         for i, (x, y) in enumerate(pos):
+            if visible is not None and not visible[i]:
+                continue
             on = i in active
             r = radius if on else small
             self.plot.create_oval(x - r, y - r, x + r, y + r, fill=self.comp if on else self.node,
-                                  outline=self.bg if on else "")
+                                  outline=self.bg if on else "", width=1.5 if on and visible is not None else 1)
             if on and numbers:
-                self.text(x + radius + 3, y - radius - 4, str(i + 1), size=10, color=self.ink)
+                self.text(x + radius + 2, y - radius - 4, str(i + 1), size=11 if radius >= 7 else 10, color=self.ink)
 
     def profile(self, w):
         per, span = self.geo["per"], self.span
@@ -1013,7 +1266,7 @@ class ResultsView(ttk.Frame):
         step = (right - left) / self.layers
         title_y = 22
         panels = ((80, 230, "edges", "Number of suprathreshold edges", "Edges"),
-                  (80 + 230 + 96, 170, "nodes", "Number of participating regions", "Regions"))
+                  (80 + 230 + 96, 170, "nodes", "Number of participating nodes", "Nodes"))
         x0, x1 = left + (span[0] - 1) * step, left + span[-1] * step
         self.plot.create_rectangle(x0, panels[0][0] - 8, x1, panels[1][0] + panels[1][1], fill=self.pal["band"], outline="")
         self.legend(right, title_y, [("box", self.comp, f"Component {self.component['id']}", ()),
@@ -1029,78 +1282,205 @@ class ResultsView(ttk.Frame):
                     if value:
                         self.plot.create_rectangle(x + gap, top + h - h * value / high, x + step - gap, top + h, fill=color, outline="")
         bottom = panels[1][0] + panels[1][1]
-        self._x_ticks(left, step, bottom)
         self.hover = ("profile", left, step, panels[0][0], bottom)
         self.note.set("Grey bars count everything above the threshold in each layer with the same sign as this component; "
                       "blue bars count the part that belongs to it. Point at a layer to read its values.")
-        return bottom + 74
+        return self._x_ticks(left, step, bottom)
+
+    def _stripes(self, x, bottom, width, marker):
+        """Horizontal stripes remain visible in narrow cells and export as SVG rectangles."""
+        step = min(3, 16 / len(self.significant).bit_length())
+        for bit in range(marker.bit_length()):
+            if marker & (1 << bit):
+                y = bottom - (bit + 1) * step
+                self.plot.create_rectangle(x, y, x + width, y + step / 2, fill=self.bg, outline="")
+
+    def _combined_key(self, w, components, ramps, markers):
+        labels = []
+        for c in components:
+            values = [self.axis["values"][layer - 1] for layer in sorted(c["layer_bins"])]
+            labels.append(f"Component {c['id']} ({_range_label(values, self.axis['unit'])})")
+        caption = "Number of edges"
+        x = min(w - 12 - min(100, .36 * w), 28 + max(self.measure(label) for label in [caption] + labels))
+        swatch = min(40, (w - x - 12) / 4)
+        y = 20
+        for line in self._label_lines(caption, x - 24):
+            self.text(12, y, line, color=self.muted)
+            y += 22
+        for i, label in enumerate(("1", "2", "3", "4+")):
+            self.text(x + (i + .5) * swatch, y - 22, label, anchor="center", color=self.muted)
+        y += 4
+        for c, label in zip(components, labels):
+            lines = list(self._label_lines(label, x - 24))
+            for index, line in enumerate(lines):
+                self.text(12, y + index * 20, line)
+            center = y + (len(lines) - 1) * 10
+            for i, color in enumerate(ramps[c["id"]]):
+                self.plot.create_rectangle(x + i * swatch, center - 9, x + (i + 1) * swatch, center + 9, fill=color, outline="")
+            if markers:
+                self._stripes(x, center + 9, 4 * swatch, markers[c["id"]])
+            y += len(lines) * 20 + 4
+        if markers:
+            for line in self._label_lines("Stripe pattern identifies the component.", w - 24):
+                self.text(12, y, line, color=self.muted)
+                y += 24
+        return y + 4
 
     def membership(self, w):
         c, geo = self.component, self.geo
-        labels = self.data["node_labels"]
-        first = {}
-        for node, layer in c["sites"]:
-            first[node] = min(layer, first.get(node, layer))
-        totals = geo["degree"].sum(axis=1)
-        if self.only_members.get():
-            rows = sorted(c["nodes"], key=lambda n: (first[n], -totals[n - 1], n))
+        combined = self.all_significant.get()
+        markers = {}
+        totals = None
+        components = self.significant if combined else [c]
+        if combined:
+            if self.combined_sites is None:
+                self.combined_sites = _combined_sites(self.significant, self.edges, self.statistic, self.cfg["threshold"])
+            sites = self.combined_sites
+            hint = "All significant components are shown together. Click a coloured cell to select its component."
         else:
-            rows = list(range(1, self.data["nodes"] + 1))
+            sites = {(n, layer): (c["id"], geo["degree"][n - 1, layer - 1]) for n, layer in c["sites"]}
+            totals = geo["degree"].sum(axis=1)
+            hint = TAB_HINTS["membership"]
+        ids = [item["id"] for item in components]
+        one = False
+        if self.pal is FIGURE["mono"]:
+            self.scheme_menu.grid_remove()
+            if combined:
+                # Gray code gives the first two components one and two stripes respectively.
+                markers = {key: i ^ (i >> 1) for i, key in enumerate(ids, 1)}
+            ramps = dict.fromkeys(ids, MONO_RAMP)
+        else:
+            self.scheme_menu.grid(row=0, column=0)
+            # Significant components claim colours first, so each looks the same alone and together.
+            self.colour_slots = _colour_slots(self.significant, self.colour_slots)
+            slots = self.colour_slots if c["id"] in self.colour_slots else {**self.colour_slots, c["id"]: 0}
+            theme = "light" if self.pal is FIGURE["light"] else "dark"
+            ramps, one = _component_ramps(ids, slots, self.scheme.get(), theme, c["id"])
+        if combined and one:
+            hint = "The selected component is coloured and the others are grey. Click a grey cell, or use Show component, to change it."
+        self.tab_hint.configure(text=hint)
+        top = self._combined_key(w, components, ramps, markers)
+        self.note.set("Each cell shows the number of edges at that node and layer within its component. Darker "
+                      "cells have more; the last shade covers four or more. Point at a cell for the exact count.")
+        rows = _membership_rows(sites, self.data["nodes"], self.only_members.get(), totals)
+        members = {n for n, layer in sites}
         ch = 40 if len(rows) <= 12 else (32 if len(rows) <= 20 else (26 if len(rows) <= 36 else 21))
         size = 12 if ch >= 26 else 11
+        labels = self.data["node_labels"]
         names = [labels[n - 1] if len(labels[n - 1]) <= 34 else labels[n - 1][:32] + "…" for n in rows]
-        left = min(340, 28 + max(self.measure(name, size) for name in names))
-        cw = max(8, min(110, (w - left - 24) / self.layers))
-        top = 64
-        high = max(1, int(geo["degree"].max()))
-        ramp = self.pal["ramp"][1:]
-        level = lambda d: min(len(ramp) - 1, int(round((d - 1) / max(1, high - 1) * (len(ramp) - 1)))) if high > 1 else 3
-        empty = self.pal["empty"]
-        members = set(c["nodes"])
-        key = "Component edges at the region in that layer"
-        start = 12
-        self.text(start, 20, key, color=self.muted)
-        x = start + self.measure(key) + 16
-        for value in sorted({1, high} | set(range(1, high + 1, max(1, high // 5)))):
-            self.plot.create_rectangle(x, 12, x + 24, 28, fill=ramp[level(value)], outline="")
-            self.text(x + 12, 42, str(value), anchor="center", size=10, color=self.muted)
-            x += 28
-        other_x, other_y = x + 18, 20
-        if other_x + 32 + self.measure("Not in the component") > w - 8:
-            other_x, other_y = start, 62
-            top += 30
-        self.plot.create_rectangle(other_x, other_y - 8, other_x + 24, other_y + 8, fill=empty, outline=self.grid)
-        self.text(other_x + 32, other_y, "Not in the component", color=self.muted)
-        for r, (node, name) in enumerate(zip(rows, names)):
-            self.text(left - 12, top + r * ch + ch / 2, name, anchor="e", size=size,
+        widths = [self.measure(name, size) for name in names]
+        left = min(340, w * .4, 28 + max(widths))
+        cw = min(110, (w - left - min(24, w * .1)) / self.layers)
+        gap = 0 if cw < 12 else 1  # Runs of narrow cells read as solid bars.
+        count_widths = {}
+        for r, (node, name, width) in enumerate(zip(rows, names, widths)):
+            y = top + r * ch
+            if width > left - 20:
+                name = next(self._label_lines(name, left - 20 - self.measure("…", size), size)) + "…"
+            self.text(left - 12, y + ch / 2, name, anchor="e", size=size,
                       color=self.ink if node in members else self.muted)
             for layer in range(self.layers):
-                d = geo["degree"][node - 1, layer]
-                on = (node - 1) in geo["active"][layer]
+                key, count = sites.get((node, layer + 1), (None, 0))
                 x = left + layer * cw
-                self.plot.create_rectangle(x + 1, top + r * ch + 1, x + cw - 1, top + (r + 1) * ch - 1,
-                                           fill=ramp[level(d)] if on else empty, outline="")
-                if on and cw >= 24 and ch >= 24:
-                    self.text(x + cw / 2, top + r * ch + ch / 2, str(d), anchor="center", size=11,
-                              color=self.bg if level(d) >= 3 else self.ink)
+                fill = ramps[key][_count_level(count)] if key is not None else self.pal["empty"]
+                self.plot.create_rectangle(x + gap, y + 1, x + cw - gap, y + ch - 1, fill=fill, outline="")
+                if key is None:
+                    continue
+                marker = markers.get(key, 0)
+                if marker:
+                    self._stripes(x + gap, y + ch - 1, cw - 2 * gap, marker)
+                if count not in count_widths:
+                    count_widths[count] = self.measure(str(count))
+                space = ch - 2 - 3 * marker.bit_length()
+                if count_widths[count] + 6 <= cw and abs(self.font()[1]) + 4 <= space:
+                    ink = "#132523" if _count_level(count) < 2 else "#ffffff"
+                    self.text(x + cw / 2, y + 1 + space / 2, str(count), anchor="center", color=ink)
         bottom = top + len(rows) * ch
-        self._x_ticks(left, cw, bottom, most=10)
-        self.hover = ("membership", left, cw, top, ch, rows)
-        self.note.set("Each row is a region and each column a layer. A coloured cell means the region belongs to the "
-                      "component in that layer; darker cells have more component edges. Extent counts the coloured cells. "
-                      "Point at a cell to read it.")
-        return bottom + 74
+        self.hover = ("membership", left, cw, top, ch, rows, sites)
+        return self._x_ticks(left, cw, bottom, most=10)
+
+    def _merged_lines(self):
+        """One uniform-width line per connection, coloured by its own contributing layers."""
+        connections = _merged_connections(self.geo["edges"])
+        label = self.colour_by.get()
+        if label == "Component":
+            return [(k, self.comp, 2.4) for k in connections], None
+        values, (low, high, label) = _connection_values(connections, self.axis, self.span, label)
+        lines = [(k, self._edge_color(value, low, high), 2.4) for k, value in values.items()]
+        return lines, (low, high, label)
+
+    def _layer_lines(self, layer, single, show_other):
+        stats = np.abs(self.statistic[:, layer])
+        threshold = float(self.cfg["threshold"])
+        inside = self.geo["edges"][layer]
+        strongest = max((stats[k] for k in inside), default=threshold)
+        lines = []
+        if show_other:
+            others = np.setdiff1d(np.flatnonzero(self.geo["keep"][:, layer]), inside)
+            lines.extend((k, self.context, .8) for k in others)
+        if self.brain_options["edges"].get():
+            for k in sorted(inside, key=stats.__getitem__):
+                weight = (1.6 + 2.6 * (stats[k] - threshold) / max(1e-9, strongest - threshold)) * (1.3 if single else 1)
+                lines.append((k, self._edge_color(stats[k], threshold, strongest), weight))
+        label = f"Component edge |{'F' if self.cfg['stat_type'] == 'f' else 't'}|"
+        return lines, (threshold, strongest, label)
+
+    def _brain_key(self, w, bottom, scale, show_other=False):
+        x, y = 4, int(bottom) + 24
+        items = [("box", self.comp, "Component node", ()), ("box", self.node, "Other node", ())]
+        if show_other:
+            items.append(("line", self.context, "Other edge above threshold", ()))
+        if scale:
+            low, high, label = scale
+            width = min(180, w - self.measure(label) - 60)
+            integers = label == "Number of layers"
+            if width < 120:
+                for line in self._label_lines(label, w - 16):
+                    self.text(4, y, line, color=self.muted)
+                    y += 24
+                x, width, label = 40, 180, ""
+            x = self._colour_bar(x, y, width, low, high, label, integers) + 36
+        else:
+            items.insert(0, ("line", self.comp, "Component edge", ()))
+        for item in items:
+            if x + 26 + self.measure(item[2]) > w - 4:
+                x, y = 4, y + (44 if scale else 28)
+            x += self.legend(x, y, [item]) + 24
+        return y + (36 if scale else 22)
 
     def brain(self, w):
-        layer = self.layer.get() - 1
-        per = self.geo["per"][layer]
-        value = f"{self.axis['values'][layer]:g} {self.axis['unit']}".strip()
-        self.text(4, 18, f"{self.axis['name']} {value}", size=15, bold=True)
-        self.text(4, 46, f"{per['nodes']} component regions · {per['edges']} component edges in this layer", color=self.muted)
+        merged = self.merge_layers.get()
+        single = self.view.get() != "Four views"
+        show_other = not merged and self.brain_options["other"].get()
+        numbers, sulci = self.brain_options["numbers"].get(), self.brain_options["sulci"].get()
+        if merged:
+            active = set().union(*self.geo["active"])
+            lines, colour_scale = self._merged_lines()
+            self.text(4, 18, f"Component {self.component['id']}", size=15, bold=True)
+            self.text(4, 46, f"{len(active)} distinct nodes · {len(lines)} distinct edge{'s' if len(lines) != 1 else ''}",
+                      color=self.muted)
+            if not self.brain_options["edges"].get():
+                lines = []
+            self.note.set("Lines merge all layers. Only the component as a whole was tested. "
+                          "Individual edges are descriptive.")
+        else:
+            layer = self.layer.get() - 1
+            active = self.geo["active"][layer]
+            per = self.geo["per"][layer]
+            value = _axis_value(self.axis, layer + 1)
+            self.text(4, 18, f"{self.axis['name']} {value}", size=15, bold=True)
+            self.text(4, 46, f"{per['nodes']} component nodes · {per['edges']} component edges in this layer", color=self.muted)
+            if self.coords:
+                lines, colour_scale = self._layer_lines(layer, single, show_other)
+            else:
+                lines = [(k, self.comp, 2.2) for k in self.geo["edges"][layer]]
         if not self.coords:
             h = int(max(400, min(620, w * .6)))
             pos = self._layout((w * .25, 84, w * .75, h - 24))
-            self._draw_network(layer + 1, pos, numbers=self.data["nodes"] <= 40)
+            self._draw_network(pos, active, lines, numbers=numbers if merged else self.data["nodes"] <= 40)
+            if merged:
+                self.note.set("Circular positions are schematic. " + self.note.get())
+                return self._brain_key(w, h, colour_scale)
             self.note.set("Circular layout: positions are schematic. Add node coordinates on the Data page to see the "
                           "component on a brain.")
             return h
@@ -1111,7 +1491,6 @@ class ResultsView(ttk.Frame):
                  "Axial": ("top", lambda p: (p[0], -p[1]), False, lambda p: True),
                  "Coronal": ("back", lambda p: (p[0], -p[2]), False, lambda p: True)}
         top = 72
-        single = self.view.get() != "Four views"
         if single:
             # One large view, centred.
             cell_h = int(min(620, w * .62))
@@ -1130,14 +1509,6 @@ class ResultsView(ttk.Frame):
             self.plot.create_rectangle(x0, top, x1, bottom, outline=self.pal["axis"], width=1)
             self.plot.create_line(x0 + cell_w, top, x0 + cell_w, bottom, fill=self.grid, width=1)
             self.plot.create_line(x0, top + cell_h, x1, top + cell_h, fill=self.grid, width=1)
-        keep = self.geo["keep"][:, layer]
-        active = self.geo["active"][layer]
-        show_edges, show_other = self.brain_options["edges"].get(), self.brain_options["other"].get()
-        numbers, sulci = self.brain_options["numbers"].get(), self.brain_options["sulci"].get()
-        stats = np.abs(self.statistic[:, layer])
-        threshold = float(self.cfg["threshold"])
-        inside_stats = [stats[k] for k in self.geo["edges"][layer]]
-        strongest = max(inside_stats) if inside_stats else threshold
         for name, (bx0, by0, bx1, by1) in cells:
             outline, project, mirror, side = views[name]
             title_y = by0 + 20
@@ -1171,40 +1542,13 @@ class ResultsView(ttk.Frame):
                                       width=1.4 if kind == "o" else (.8 if kind == "i" else .5))
             xy = points * scale + offset
             visible = [side(p) for p in coords]
-            order = []
-            for k in np.flatnonzero(keep):
-                i, j = self.edges[k]
-                if not (visible[i] and visible[j]):
-                    continue
-                inside = i in active and j in active
-                if (inside and show_edges) or (not inside and show_other):
-                    order.append((inside, stats[k], i, j))
-            for inside, stat, i, j in sorted(order):
-                if inside:
-                    weight = (1.6 + 2.6 * (stat - threshold) / max(1e-9, strongest - threshold)) * (1.3 if single else 1)
-                    self.plot.create_line(*xy[i], *xy[j], fill=self._edge_color(stat, threshold, strongest), width=weight)
-                else:
-                    self.plot.create_line(*xy[i], *xy[j], fill=self.context, width=.8)
-            for i in range(len(xy)):
-                if not visible[i]:
-                    continue
-                x, y = xy[i]
-                on = i in active
-                r = (7 if single else 5) if on else (2.8 if single else 2)
-                self.plot.create_oval(x - r, y - r, x + r, y + r, fill=self.comp if on else self.node,
-                                      outline=self.bg if on else "", width=1.5 if on else 1)
-                if on and numbers:
-                    self.text(x + r + 2, y - r - 4, str(i + 1), size=11 if single else 10, color=self.ink)
-        bottom = int(bottom + 10)
-        label = f"Component edge |{'F' if self.cfg['stat_type'] == 'f' else 't'}|"
-        x = self._colour_bar(4, bottom + 14, 180, threshold, max(strongest, threshold), label) + 36
-        self.legend(x, bottom + 14, [("box", self.comp, "Component region", ()), ("box", self.node, "Other region", ())]
-                    + ([("line", self.context, "Other edge above threshold", ())] if show_other else []))
-        self.note.set(("Glass-brain outlines from nilearn (MNI152). " if mni else
-                       "No brain outline: the coordinates are not in MNI space. ")
-                      + "Edge colour and thickness show the size of the edge statistic. Left and Right show regions on "
-                        "that side or within 10 mm of the midline. Numbers match the member list.")
-        return bottom + 50
+            self._draw_network(xy, active, lines, numbers, 7 if single else 5, 2.8 if single else 2, visible)
+        context = ("Glass-brain outlines from nilearn (MNI152). " if mni else
+                   "No brain outline: the coordinates are not in MNI space. ")
+        detail = self.note.get() if merged else "Edge colour and thickness show the size of the edge statistic."
+        self.note.set(context + detail + " Left and Right show nodes on that side or within 10 mm of the midline. "
+                      "Numbers match the member list.")
+        return self._brain_key(w, bottom, colour_scale, show_other)
 
     def all_layers(self, w):
         shown = self.span[:24]
@@ -1223,10 +1567,11 @@ class ResultsView(ttk.Frame):
                                        outline=self.comp if selected else self.grid, width=2.5 if selected else 1, fill="")
             p = self.geo["per"][l - 1]
             self.text(x0 + 16, y0 + 20, f"{self.axis['values'][l - 1]:g} {self.axis['unit']}".strip(), size=12, bold=True)
-            counts = f"{p['nodes']} regions · {p['edges']} edges"
+            counts = f"{p['nodes']} nodes · {p['edges']} edges"
             self.text(x0 + size - 16, y0 + 20, counts, anchor="e", size=10, color=self.muted)
             pos = self._projection("Axial", (x0 + 22, y0 + 44, x0 + size - 22, y0 + size + 20))
-            self._draw_network(l, pos, numbers=False, edge_width=1.8, radius=3.8, small=1.7)
+            lines = [(k, self.comp, 1.8) for k in self.geo["edges"][l - 1]]
+            self._draw_network(pos, self.geo["active"][l - 1], lines, numbers=False, radius=3.8, small=1.7)
             self.panels.append((x0 + 4, y0, x0 + size - 4, y0 + size + 32, l))
         rows = math.ceil(len(shown) / cols)
         self.note.set("Each panel is one layer of the component" + (" on an axial glass brain. " if self.coords else ", on a circular layout. ")
@@ -1271,33 +1616,54 @@ class ResultsView(ttk.Frame):
         self.note.set(p_value_sentence(draws, observed, metric, self.component["p_fwe"], alpha))
         return bottom + 74
 
+    def _click_target(self, event):
+        """What a click on the figure would open: ("layer", number), ("component", id), or None."""
+        if self.tab.get() == "layers":
+            for x0, y0, x1, y1, layer in self.panels:
+                if x0 <= event.x <= x1 and y0 <= event.y <= y1:
+                    return "layer", layer
+        elif self.tab.get() == "membership" and self.all_significant.get() and getattr(self, "hover", None):
+            _, left, cw, top, ch, rows, sites = self.hover
+            row = math.floor((event.y - top) / ch)
+            if 0 <= row < len(rows):
+                key = sites.get((rows[row], math.floor((event.x - left) / cw) + 1), (None, 0))[0]
+                if key is not None and key != self.component["id"]:
+                    return "component", key
+        return None
+
     def _plot_click(self, event):
-        if self.tab.get() != "layers":
+        target = self._click_target(event)
+        if not target:
             return
-        for x0, y0, x1, y1, layer in self.panels:
-            if x0 <= event.x <= x1 and y0 <= event.y <= y1:
-                self.layer.set(layer)
-                self.tab.set("brain")
-                self.change_tab()
-                return
+        kind, value = target
+        if kind == "component":
+            self.choose(str(value))
+            return
+        self.layer.set(value)
+        self.merge_layers.set(False)
+        self.tab.set("brain")
+        self.change_tab()
 
     def _tooltip(self, x, y, lines):
         c = self.plot
         c.delete("tooltip")
         width = c.winfo_width()
-        box_w = max(self.measure(line, 11, index == 0) for index, line in enumerate(lines)) + 24
+        lines = [(part, i == 0) for i, line in enumerate(lines)
+                 for part in self._label_lines(line, width - 32, bold=i == 0)]
+        box_w = max(self.measure(line, 11, bold) for line, bold in lines) + 24
         line_h = round(11 * self.pt * .9) + 6
         box_h = line_h * len(lines) + 14
-        left = x + 16 if x + 16 + box_w < width else x - 16 - box_w
+        left = max(4, x + 16 if x + 16 + box_w < width else x - 16 - box_w)
         top = max(4, y - box_h - 10)
         c.create_rectangle(left, top, left + box_w, top + box_h, fill=self.ink, outline="", tags="tooltip")
-        for index, line in enumerate(lines):
+        for index, (line, bold) in enumerate(lines):
             c.create_text(left + 12, top + 7 + line_h * (index + .5), text=line, anchor="w", fill=self.bg,
-                          font=self.font(11, index == 0), tags="tooltip")
+                          font=self.font(11, bold), tags="tooltip")
 
     def _plot_motion(self, event):
         info = getattr(self, "hover", None)
         self.plot.delete("tooltip")
+        self.plot.configure(cursor="hand2" if self._click_target(event) else "")
         if not info:
             return
         unit = self.axis["unit"]
@@ -1307,18 +1673,23 @@ class ResultsView(ttk.Frame):
             if 0 <= index < self.layers and event.x >= left and top - 10 <= event.y <= bottom:
                 p = self.geo["per"][index]
                 self._tooltip(event.x, event.y, [f"{self.axis['name']} {self.axis['values'][index]:g} {unit}".strip(),
-                                                 f"Component: {p['edges']} edges, {p['nodes']} regions",
-                                                 f"All above threshold: {p['all_edges']} edges, {p['all_nodes']} regions"])
+                                                 f"Component: {p['edges']} edges, {p['nodes']} nodes",
+                                                 f"All above threshold: {p['all_edges']} edges, {p['all_nodes']} nodes"])
         elif info[0] == "membership":
-            _, left, cw, top, ch, rows = info
-            col, row = int((event.x - left) // cw), int((event.y - top) // ch)
+            _, left, cw, top, ch, rows, sites = info
+            col, row = math.floor((event.x - left) / cw), math.floor((event.y - top) / ch)
             if 0 <= col < self.layers and 0 <= row < len(rows) and event.x >= left and event.y >= top:
                 node = rows[row]
-                on = (node - 1) in self.geo["active"][col]
-                d = self.geo["degree"][node - 1, col]
-                self._tooltip(event.x, event.y, [self.data["node_labels"][node - 1],
-                                                 f"{self.axis['name']} {self.axis['values'][col]:g} {unit}".strip(),
-                                                 f"In the component, {d} edge{'s' if d != 1 else ''}" if on else "Not in the component"])
+                key, d = sites.get((node, col + 1), (None, 0))
+                if self.all_significant.get():
+                    detail = f"Component {key}" if key is not None else "No significant component"
+                    detail += f", {d} edge{'s' if d != 1 else ''}"
+                else:
+                    detail = f"In the component, {d} edge{'s' if d != 1 else ''}" if key is not None else "Not in the component"
+                lines = [self.data["node_labels"][node - 1], f"{self.axis['name']} {self.axis['values'][col]:g} {unit}".strip(), detail]
+                if self._click_target(event):
+                    lines.append("Click to select this component")
+                self._tooltip(event.x, event.y, lines)
 
     # ----- dialogs and files --------------------------------------------------------------
     def dialog_text(self, title, body):
@@ -1350,18 +1721,26 @@ class ResultsView(ttk.Frame):
     def members(self):
         labels = self.data["node_labels"]
         text = "\n".join(f"{n}. {labels[n - 1]}" for n in self.component["nodes"])
-        self.dialog_text(f"Member regions · component {self.component['id']}", text)
+        self.dialog_text(f"Member nodes · component {self.component['id']}", text)
 
     def save_figure(self):
         if not self.component:
             return
         tab = dict(TABS_STACK + TABS_SINGLE)[self.tab.get()]
+        stem = f"component-{self.component['id']}"
+        summary = component_summary(self.result, self.component)
+        if self.tab.get() == "membership" and self.all_significant.get():
+            stem = "significant-components"
+            summary = f"All significant components at corrected p ≤ {self.result['reporting']['alpha']:g}"
+        elif self.tab.get() == "brain" and self.merge_layers.get():
+            tab += " merged"
         filename = filedialog.asksaveasfilename(parent=self, title="Save current figure", defaultextension=".svg",
-            initialfile=f"component-{self.component['id']}-{tab.lower().replace(' ', '-').replace('×', 'x')}.svg",
+            initialfile=f"{stem}-{tab.lower().replace(' ', '-').replace('×', 'x')}.svg",
             filetypes=[("SVG figure", "*.svg")])
         if filename:
             try:
-                _write_file(filename, figure_svg(self.plot, f"{tab} · {component_summary(self.result, self.component)}", self.note.get()))
+                self.plot.delete("tooltip")
+                _write_file(filename, figure_svg(self.plot, f"{tab} · {summary}", self.note.get()))
             except (OSError, ValueError, tk.TclError) as error:
                 messagebox.showerror("Figure export", str(error), parent=self)
 

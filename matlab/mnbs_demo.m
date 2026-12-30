@@ -4,9 +4,9 @@ function [W,group,frequencies,nodeLabels] = mnbs_demo(seed)
 %   [W, group, frequencies, nodeLabels] = mnbs_demo()
 %   [W, group, frequencies, nodeLabels] = mnbs_demo(seed)
 %
-%   Returns 40 simulated observations (two groups of 20) of a 12-region
+%   Returns 40 simulated observations (two groups of 20) of a 12-node
 %   network in 10 frequency bins (4-22 Hz). Group 1 has a positive effect
-%   along regions 1-4 in bins 3-6. Use it to try the functions without data;
+%   along nodes 1-4 in bins 3-6. Use it to try the functions without data;
 %   it is not a validation of statistical power. The bundled datasets shared
 %   with Python and the app are loaded with MNBS_LOAD_DEMO.
 %
@@ -17,7 +17,7 @@ function [W,group,frequencies,nodeLabels] = mnbs_demo(seed)
 %     W            S-by-1 cell of N-by-N-by-L matrices
 %     group        S-by-1 numeric labels (1 or 2)
 %     frequencies  1-by-L axis values (Hz)
-%     nodeLabels   1-by-N cell of region names
+%     nodeLabels   1-by-N cell of node names
 %
 %   Example
 %     [W, group, f] = mnbs_demo();

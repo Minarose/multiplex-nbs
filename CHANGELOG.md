@@ -13,6 +13,11 @@ First public release.
   files or one ZIP per group), model set-up, results with layer profile, node × layer,
   glass-brain, all-layers and null-distribution figures, and exports. Light, Dark and
   Mono modes.
+- Desktop results: a component menu beside the figures, all significant components in one
+  node × layer grid with a choice of colours, and a merged-layers view of the brain.
+- Consistent graph terms throughout: nodes and edges. Extent counts edges in Classic NBS,
+  nodes in Layer-wise NBS and nodes across layers in Multiplex-NBS, with the number of
+  distinct nodes shown separately. Field and column names in saved files are unchanged.
 - Python package `multiplex_nbs` with documented functions, a command line
   (`multiplex-nbs`) and optional matplotlib figures.
 - MATLAB toolbox (`mnbs_*` functions) with help text, a GUI and a self-test.

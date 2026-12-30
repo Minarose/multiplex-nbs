@@ -10,7 +10,7 @@ import numpy as np
 
 
 def make_brain_demo(seed=7):
-    """Return NPZ-safe arrays: 40 simulated observations, 32 regions, 8 layers."""
+    """Return NPZ-safe arrays: 40 simulated observations, 32 nodes, 8 layers."""
     folder = Path(__file__).parent / "data"
     with np.load(folder / "skoch2022_mean32.npz", allow_pickle=False) as source:
         baseline = source["adjacency"].copy()
@@ -29,7 +29,7 @@ def make_brain_demo(seed=7):
     weights = template[None, :, :, None] + noise * noise_scale[None, :, :, None]
     weights[:, np.arange(n), np.arange(n), :] = 0
     group = np.repeat(["Simulated A", "Simulated B"], subjects // 2)
-    # A left sensorimotor/parietal chain on known positive template connections.
+    # A left sensorimotor/parietal chain on known positive template edges.
     source_edges = [(1, 57), (57, 59), (59, 67)]
     edges = [(int(np.flatnonzero(region_ids == a)[0]), int(np.flatnonzero(region_ids == b)[0]))
              for a, b in source_edges]
@@ -43,9 +43,9 @@ def make_brain_demo(seed=7):
         "citation": provenance["citation"],
         "license": provenance["license"],
         "license_url": provenance["license_url"],
-        "simulation_note": "The 32-region baseline is derived from an openly licensed human structural connectome. All 40 observations, group labels, time layers and group effects are simulated; this is not an empirical group comparison.",
+        "simulation_note": "The 32-node baseline is derived from an openly licensed human structural connectome. All 40 observations, group labels, time layers and group effects are simulated; this is not an empirical group comparison.",
         "template_modifications": provenance["modifications"],
-        "node_coordinates": "AAL region centroids in MNI mm (Tzourio-Mazoyer et al., 2002); see aal_centroids_mni.json. They locate each region for display and are not part of the source connectome.",
+        "node_coordinates": "AAL region centroids in MNI mm (Tzourio-Mazoyer et al., 2002); see aal_centroids_mni.json. They locate each node for display and are not part of the source connectome.",
         "seed": int(seed),
         "ground_truth": {
             "group_direction": "Simulated A > Simulated B",
@@ -55,7 +55,7 @@ def make_brain_demo(seed=7):
             "layer_bins_1based": [3, 4, 5],
             "axis_values": [100, 150, 200],
             "axis_unit": "ms",
-            "note": "The recovered component may include noise sites. Component significance does not establish significance at every displayed node, edge, or layer.",
+            "note": "The recovered component may include nodes added by noise. Component significance does not establish significance at every displayed node, edge, or layer.",
         },
         "suggested_config": {"design": "two-sample", "threshold": 3, "tail": "right", "metric": "extent", "n_perm": 9999, "seed": 1, "alpha": .05},
     }

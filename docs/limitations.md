@@ -1,7 +1,7 @@
 # Limitations and assumptions
 
 - **Inference is at component level.** A significant component does not make any
-  single edge, region or layer significant, and its first and last layers are not
+  single edge, node or layer significant, and its first and last layers are not
   corrected estimates of effect onset or offset (Sassenhagen & Draschkow, 2019).
 - **Exchangeability.** Unrestricted label permutation requires observations to be
   exchangeable under the null hypothesis (within any exchange blocks). One-sample sign
@@ -17,7 +17,7 @@
   frequency graph is not supported. Neighbouring layers are linked by array order, not
   by the numerical spacing of the axis values.
 - **Undirected networks only.** Matrices must be symmetric.
-- **Memory.** All region pairs are stored for every layer; memory grows with regions².
+- **Memory.** All node pairs are stored for every layer; memory grows with nodes².
   The app limits single files to 512 MiB expanded; the Python API can raise this for
   trusted data.
 - **MATLAB.** Classic NBS and one-sample tests are available in Python and the app, not

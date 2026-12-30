@@ -3,7 +3,7 @@
 This implements the node-frequency graph in Darren S. Kadis's March 2026
 MATLAB prototype. Every retained edge joins its endpoints within a bin;
 active copies of the same node join across consecutive bins. Extent counts
-node-bin sites. Mass sums half of each retained statistic at both endpoints.
+the nodes in a component summed across bins. Mass sums half of each retained statistic at both endpoints.
 
 Inference is at cluster level, never at individual nodes, edges, or bins.
 Label/row shuffles require exchangeability within the specified blocks;
@@ -69,7 +69,7 @@ def build_clusters(statistic, edges, n_nodes, threshold=3.0, tail="right", metri
                    layer_adjacency="consecutive", inference_mode="multiplex"):
     """Build clusters from an edge-by-bin map and zero-based edge pairs.
 
-    Returned node, bin, and site indices are one-based for MATLAB agreement.
+    Returned node and bin indices (also in ``sites``) are one-based for MATLAB agreement.
     ``tail='both'`` keeps the two signs separate. No inference occurs here.
     Edges must be unique upper-triangle pairs; the diagonal is not an edge.
     """
@@ -253,7 +253,7 @@ def analyze(W, group=None, X=None, C=None, stat_type="t", test="two-sample",
 
     Classic NBS accepts one matrix per observation (S,N,N). For a stack
     (S,N,N,L), choose one prespecified 1-based classic_layer. Extent counts
-    retained edges in classic mode and active node-layer sites otherwise. In
+    retained edges in classic mode and active nodes summed across layers otherwise. In
     every mode, mass sums the retained tail-adjusted edge statistics and
     intensity sums each of them minus the threshold (NBS Connectome intensity).
     Result layer indices address the analyzed slice. config.classic_layer

@@ -542,6 +542,19 @@ def run_dataset(data, config, progress=None):
     return result
 
 
+EXTENT_NOTE = ("Extent counts the nodes in a component summed across layers, so a node that participates in several "
+               "layers is counted once in each.")
+
+
+def extent_unit(config, layers):
+    """What extent counts, in words: edges in Classic NBS, nodes in the other methods."""
+    if config.get("inference_mode") == "classic":
+        return "edges"
+    if layers > 1 and config.get("layer_adjacency") == "independent":
+        return "nodes"
+    return "nodes across layers"
+
+
 def validate_alpha(value):
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not np.isfinite(value) or not 0 < value < 1:
         raise ValueError("The significance cutoff (alpha) must be a number between 0 and 1.")
@@ -553,6 +566,7 @@ def refresh_report(result):
     config, dataset = result["config"], result["dataset"]
     axis = dataset["axis"]
     alpha = result.get("reporting", {}).get("alpha", .05)
+    unit = extent_unit(config, dataset["layer_count"])
     significant = [c for c in result["clusters"] if c["p_fwe"] <= alpha]
     count = len(significant)
     headline = f"{count} significant cluster{'s' if count != 1 else ''}" if count else "No significant clusters"
@@ -568,9 +582,8 @@ def refresh_report(result):
     else:
         direction = "The sign follows the supplied GLM contrast C; inspect C before assigning a biological direction."
     summary = (f"{count} of {len(result['clusters'])} observed clusters meet corrected p ≤ {alpha:g}. "
-               + ("Extent counts retained edges in the selected matrix."
-                  if config.get("inference_mode") == "classic" else
-                  "Extent counts node–layer sites, so one node in three layers contributes three sites."))
+               + {"edges": "Extent counts retained edges in the selected matrix.",
+                  "nodes": "Extent counts the nodes in each cluster."}.get(unit, EXTENT_NOTE))
     if not count:
         summary += " This analysis did not detect a cluster at this cutoff."
     caveat = ("Inference applies to each connected cluster as a whole, not to individual edges, nodes, or layers. "
@@ -594,7 +607,9 @@ def refresh_report(result):
                                 "direction": direction, "significant_count": count,
                                 "total_clusters": len(result["clusters"]), "minimum_p": minimum_p,
                                 "warnings": warnings}
-    metric = {"extent": "the number of node–layer sites",
+    metric = {"extent": ("the number of nodes in the cluster" if unit == "nodes" else
+                         "the number of nodes in the cluster summed across layers, counting a node once in each "
+                         "layer where it participates"),
               "mass": "raw tail-adjusted statistic mass, split equally between edge endpoints",
               "intensity": ("the sum of each retained tail-adjusted edge statistic minus the primary threshold "
                             "(intensity in NBS Connectome)")}[config["metric"]]
@@ -636,11 +651,11 @@ def result_text(result):
     axis = dataset["axis"]
     classic = result["config"].get("inference_mode") == "classic"
     score = "intensity" if result["config"].get("metric") == "intensity" else "mass"
-    extent_unit = "edges" if classic else "node–layer sites"
+    unit = extent_unit(result["config"], dataset["layer_count"])
     rows = ["MULTIPLEX-NBS — ANALYSIS REPORT", result.get("dataset_name", "Dataset"), "",
             report["headline"], report["summary"], report["direction"], report["caveat"], "",
             "INTERPRETATION NOTES", *report["warnings"], "", "CLUSTERS (ALL OBSERVED)",
-            f"ID | tail | extent ({extent_unit}) | {score} | corrected p | significant | nodes | analyzed layer indices | axis values"]
+            f"ID | tail | extent ({unit}) | {score} | corrected p | significant | nodes | analyzed layer indices | axis values"]
     alpha = result["reporting"]["alpha"]
     for c in result["clusters"]:
         bins = c["layer_bins"]

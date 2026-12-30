@@ -46,7 +46,7 @@ MAT files contain `group` (numeric labels) or `model` (`X`, `C`, `statType`). To
 | `t0` | 3 | Strict primary threshold: t > t0 or t < −t0 |
 | `nPerm` | 9999 | Number of sampled permutations |
 | `tail` | `right` | `right`, `left`, or `both`; F requires `right` |
-| `clusterMetric` | `extent` | Number of node-layer sites, `mass` (summed edge statistics) or `intensity` (mass with the threshold subtracted from each edge, as in NBS) |
+| `clusterMetric` | `extent` | `extent` (nodes summed across layers), `mass` (summed edge statistics) or `intensity` (mass with the threshold subtracted from each edge, as in NBS) |
 | `rngSeed` | 1 | Repeatable random sampling; caller RNG is restored |
 | `test` | `two-sample` | Independent Welch or `paired` |
 | `method` | `auto` | GLM: `auto`/`freedman-lane`, or explicit `rowshuffle` |
@@ -63,7 +63,7 @@ MAT files contain `group` (numeric labels) or `model` (`X`, `C`, `statType`). To
 
 Independent t statistics are lower numeric label minus higher label; a right-tailed test therefore selects positive differences in that direction. Paired tests use the first observation minus the second within each pair ID. GLM direction is determined by Cβ. Statistical validity depends on exchangeability or sign symmetry, not on the GUI selection. A Welch statistic does not make unrestricted label permutation exact under unequal variances. Freedman–Lane with nuisance covariates is generally an approximate permutation procedure. Blocks support within-block row shuffling; they are not a complete framework for every hierarchical design.
 
-Extent counts active node-layer sites. Mass divides each suprathreshold edge statistic between its endpoints and sums the site contributions. Intensity is mass minus `t0` for each kept edge, the NBS toolbox definition; in the GUI, choose Mass and tick *Subtract the threshold from each edge*. Both tails keep positive and negative components separate and calibrate against one maximum across signs. Cluster p-values are `(1 + count(nullMax >= observed))/(nPerm + 1)`. A significant cluster does not establish significance of its individual edges, nodes, or layers. A zero-error nonzero effect is rejected rather than silently assigned a statistic of zero. Select the threshold and inferential metric before inspecting results.
+Extent counts the nodes in a component summed across layers, so a node that participates in several layers is counted once in each. Mass divides each suprathreshold edge statistic between its endpoints and sums the contributions. Intensity is mass minus `t0` for each kept edge, the NBS toolbox definition; in the GUI, choose Mass and tick *Subtract the threshold from each edge*. Both tails keep positive and negative components separate and calibrate against one maximum across signs. Cluster p-values are `(1 + count(nullMax >= observed))/(nPerm + 1)`. A significant cluster does not establish significance of its individual edges, nodes, or layers. A zero-error nonzero effect is rejected rather than silently assigned a statistic of zero. Select the threshold and inferential metric before inspecting results.
 
 ## Utilities and checks
 
@@ -72,7 +72,7 @@ Extent counts active node-layer sites. Mass divides each suprathreshold edge sta
 - `mnbs_components`: clusters a supplied edge × frequency statistic map.
 - `mnbs_permute`, `mnbs_permute_glm`: permutation distributions.
 - `mnbs_summarize`: corrected p-values and cluster tables.
-- `golden_fixture.json`: fixed 8-observation input and expected observed Welch/GLM t/F statistics, with hand-specified two-tail cluster sites. Python has checked this fixture against independent formulas; MATLAB still needs execution.
+- `golden_fixture.json`: fixed 8-observation input and expected observed Welch/GLM t/F statistics, with hand-specified two-tail cluster membership (nodes by layer). Python has checked this fixture against independent formulas; MATLAB still needs execution.
 - `mnbs_selftest`: golden-fixture, regressor-scaling, and regression checks for clustering, CDF, symmetry, deterministic permutations, t²=F, and input rejection.
 
 Use `mnbs_analyze` as the validated public entry point. Low-level utilities retain much of the original API; they do not duplicate all wrapper validation. Run `mnbs_selftest` in MATLAB before using this release for research.

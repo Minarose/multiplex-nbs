@@ -25,7 +25,7 @@ def null_maps(n_edges, rho, rng):
 
 def main():
     rng = np.random.default_rng(0)
-    print("nodes  t>   p_edge  P(node active)  rho  median max extent: consecutive / independent  (of sites)")
+    print("nodes  t>   p_edge  P(node active)  rho  median max extent: consecutive / independent  (of nodes across layers)")
     for n in (32, 100, 200, 400):
         j, i = np.tril_indices(n, -1)
         edges = np.column_stack((i, j))

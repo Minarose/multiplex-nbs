@@ -9,4 +9,4 @@ clone), then run any script, e.g. `python examples/python/01_quickstart.py`.
 | `02_compare_methods.py` | Classic, layer-wise and multiplex NBS on the same data |
 | `03_your_own_data.py` | Arrays, `.npz`/`.mat` files, or one ZIP per group |
 | `04_paired_and_glm.py` | Paired conditions, and a GLM with a covariate |
-| `05_figures.py` | Layer profile, region × layer grid and null distribution (needs matplotlib) |
+| `05_figures.py` | Layer profile, node × layer grid and null distribution (needs matplotlib) |
