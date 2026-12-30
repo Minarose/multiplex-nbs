@@ -552,7 +552,7 @@ class ResultsView(ttk.Frame):
         for key, heading, width in zip(cols, headings, (100, 60, 110, 120, 90, 80, 150, 320)):
             self.tree.heading(key, text=heading)
             # Preferred and smallest widths; both show the whole heading.
-            need = max(bold.measure(heading) + 14, 118 if key == "layers" else 0)
+            need = max(bold.measure(heading) + 10, 114 if key == "layers" else 0)
             self.column_widths[key] = max(width, need + 10), need
             self.tree.column(key, width=self.column_widths[key][0], minwidth=need, stretch=False,
                              anchor="w" if key == "members" else "center")

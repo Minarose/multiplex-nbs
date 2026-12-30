@@ -191,6 +191,10 @@ class NativeViewInteraction(unittest.TestCase):
 
     def test_component_can_be_changed_beside_the_figures(self):
         view = self.open_view("membership")
+        # Tk 9.0.4 delivers the menu's event only to a window that is on screen.
+        view.pack()
+        self.window.deiconify()
+        self.window.update()
         rows = view.tree.get_children()
         self.assertEqual(len(view.chooser["values"]), len(rows))
         self.assertTrue(view.previous.instate(["disabled"]))
