@@ -1,16 +1,16 @@
 # Data format
 
 Multiplex-NBS analyses undirected (symmetric) connectivity matrices. Each observation
-(usually a participant) contributes one regions × regions matrix, or a stack of
+(usually a participant) contributes one nodes × nodes matrix, or a stack of
 matrices measured at successive **layers**: time windows, frequency bins or another
-ordered measurement of the same network. Every observation must use the same regions
-in the same order.
+ordered measurement of the same network. Every observation must use the same nodes
+(brain regions) in the same order.
 
 ## The connectivity array `W`
 
 | Where | Layout |
 |---|---|
-| Python, `.npz` files | `W[observation, region, region, layer]`, e.g. shape `(40, 32, 32, 8)`; leave out the last axis for one network |
+| Python, `.npz` files | `W[observation, node, node, layer]`, e.g. shape `(40, 32, 32, 8)`; leave out the last axis for one network |
 | MATLAB, `.mat` files | a cell array with one `N × N × L` matrix per observation (recommended), or numeric `N × N × L × S` |
 | MATLAB functions | the cell array above, or numeric `S × N × N × L` |
 
@@ -28,14 +28,14 @@ Values must be real and finite. Missing values must be resolved before analysis.
 `exchange_blocks` (optional, one label per observation) restricts permutations to
 within blocks, e.g. scanner site.
 
-## Layer axis and regions (optional)
+## Layer axis and nodes (optional)
 
 | Field (Python / file) | MATLAB option | Meaning |
 |---|---|---|
 | `axis_values` | `opts.axisValues` | Strictly increasing value of each layer, e.g. `[4, 6, 8]` |
 | `axis_name`, `axis_unit` | `opts.axisName`, `opts.axisUnit` | e.g. `Frequency`, `Hz` |
-| `node_labels` | `nodeLabels` | Region names |
-| `node_coordinates` | `nodeCoordinates` | Regions × 3 centres; MNI mm for glass-brain figures |
+| `node_labels` | `nodeLabels` | Node names |
+| `node_coordinates` | `nodeCoordinates` | Nodes × 3 centres; MNI mm for glass-brain figures |
 
 ## Three ways to provide data
 
@@ -53,7 +53,7 @@ np.savez("study.npz", W=W, group=group, axis_values=[4, 6, 8], axis_name="Freque
 ```
 
 **2. One ZIP per group.** Put each participant's file in a folder for its group and zip
-each folder. Use `.mat` or `.npy` files holding regions × regions × layers, or
+each folder. Use `.mat` or `.npy` files holding nodes × nodes × layers, or
 `.csv`/`.tsv`/`.txt` for one network. The ZIP becomes the group; participants are
 ordered by file name (natural order, so `sub-2` comes before `sub-10`).
 

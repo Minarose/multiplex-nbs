@@ -30,16 +30,16 @@ MNBS_ANALYZE Network-based statistic for a stack of networks (Multiplex-NBS).
 
   Tests an effect at every edge in every layer, keeps the edges whose
   statistic exceeds a primary threshold, joins them into connected
-  components of region-layer sites, and gives each component a family-wise
+  components of nodes across layers, and gives each component a family-wise
   corrected p-value from the permutation distribution of the largest
   component. Layers are successive time points, frequency bins or another
   ordered measurement of the same network.
 
   Inputs
     W      Connectivity. A cell array with one N-by-N-by-L matrix per
-           observation (N regions, L layers), or a numeric S-by-N-by-N-by-L
-           array (S observations). Matrices must be real, finite and
-           symmetric, with the same regions in the same order throughout.
+           observation (N nodes, i.e. brain regions; L layers), or a numeric
+           S-by-N-by-N-by-L array (S observations). Matrices must be real,
+           finite and symmetric, with the same nodes in the same order.
     group  Numeric vector with one entry per observation:
            - two group labels (default): Welch t, first sorted label minus
              the second; or
@@ -52,7 +52,7 @@ MNBS_ANALYZE Network-based statistic for a stack of networks (Multiplex-NBS).
     opts   Optional struct with any of these fields (default in brackets):
              .t0             primary threshold                          [3]
              .tail           'right', 'left' or 'both'                  ['right']
-             .clusterMetric  'extent' (region-layer sites), 'mass'      ['extent']
+             .clusterMetric  'extent' (nodes across layers), 'mass'     ['extent']
                              (summed edge statistics) or 'intensity'
                              (mass minus t0 per edge, as in NBS)
              .layerAdjacency 'consecutive' = Multiplex-NBS              ['consecutive']
@@ -77,8 +77,9 @@ MNBS_ANALYZE Network-based statistic for a stack of networks (Multiplex-NBS).
   Output
     result  struct with fields
       .clusters     one element per observed component, with .nodes
-                    (regions), .layerBins (layers), .extent, .mass,
-                    .intensity, .tail, .p_FWE and .nodeFreqIdx (sites)
+                    (distinct nodes), .layerBins (layers), .extent, .mass,
+                    .intensity, .tail, .p_FWE and .nodeFreqIdx (linear
+                    index of each member node in each layer)
       .pvalues      corrected p-value of each component
       .significant  table of components with p_FWE <= opts.alpha (id,
                     nNodes, nFreqBins, freqMin, freqMax as layer indices,
@@ -88,8 +89,11 @@ MNBS_ANALYZE Network-based statistic for a stack of networks (Multiplex-NBS).
       .stats        edge statistics (.Tef, edges-by-layers) and edge list
       .axis, .options, .design, .method, .version
 
+  Extent counts the nodes in a component summed across layers, so a node
+  that participates in several layers is counted once in each.
+
   The corrected p-value applies to a component as a whole, not to any of
-  its edges, regions or layers, and the first and last layers it spans are
+  its edges, nodes or layers, and the first and last layers it spans are
   not corrected estimates of where an effect starts or stops. Classic NBS
   on a single network is available in the Python package (classic_nbs) and
   the desktop app; see docs/classic-nbs-parity.md.
@@ -127,11 +131,11 @@ MNBS_LOAD_DEMO Load a bundled practice dataset (all observations simulated).
   desktop app, so results agree across tools.
 
   Inputs
-    name  'brain-network' (default): 32 regions of an open human structural
+    name  'brain-network' (default): 32 nodes of an open human structural
                 connectome with MNI coordinates, 40 simulated participants in
                 two groups, 8 time windows (0-350 ms); group 1 is higher
                 along a left sensorimotor-parietal chain at 100-200 ms.
-          'two-sample', 'paired', 'glm': 12 abstract regions, 8 frequency
+          'two-sample', 'paired', 'glm': 12 abstract nodes, 8 frequency
                 bins (4-18 Hz), one study design each.
 
   Output
@@ -186,9 +190,9 @@ MNBS_DEMO Generate a small synthetic dataset in MATLAB.
   [W, group, frequencies, nodeLabels] = mnbs_demo()
   [W, group, frequencies, nodeLabels] = mnbs_demo(seed)
 
-  Returns 40 simulated observations (two groups of 20) of a 12-region
+  Returns 40 simulated observations (two groups of 20) of a 12-node
   network in 10 frequency bins (4-22 Hz). Group 1 has a positive effect
-  along regions 1-4 in bins 3-6. Use it to try the functions without data;
+  along nodes 1-4 in bins 3-6. Use it to try the functions without data;
   it is not a validation of statistical power. The bundled datasets shared
   with Python and the app are loaded with MNBS_LOAD_DEMO.
 
@@ -199,7 +203,7 @@ MNBS_DEMO Generate a small synthetic dataset in MATLAB.
     W            S-by-1 cell of N-by-N-by-L matrices
     group        S-by-1 numeric labels (1 or 2)
     frequencies  1-by-L axis values (Hz)
-    nodeLabels   1-by-N cell of region names
+    nodeLabels   1-by-N cell of node names
 
   Example
     [W, group, f] = mnbs_demo();
@@ -287,31 +291,33 @@ clusters = mnbs_components(Tef, iUT, jUT, nNodes, t0, tail, clusterMetric, layer
 ```
 
 ```text
-MNBS_COMPONENTS Connected components of region-layer sites.
+MNBS_COMPONENTS Connected components of nodes across layers.
 
   clusters = mnbs_components(Tef, iUT, jUT, nNodes, t0)
   clusters = mnbs_components(Tef, iUT, jUT, nNodes, t0, tail, clusterMetric, layerAdjacency)
 
   Keeps edges whose statistic exceeds the threshold t0. A kept edge joins
-  its two regions within a layer; with 'consecutive' adjacency a region
+  its two nodes within a layer; with 'consecutive' adjacency a node
   active in two neighbouring layers is also joined to itself. No inference
   is done here.
 
   Inputs
     Tef             edges-by-layers statistic map
     iUT, jUT        endpoints of each edge (upper triangle, 1-based)
-    nNodes          number of regions
+    nNodes          number of nodes
     t0              primary threshold
     tail            'right', 'left' or 'both' (signs kept separate)  ['right']
-    clusterMetric   'extent' (number of sites), 'mass' or 'intensity' ['extent']
-                    (mass sums the edge statistics; intensity sums each
-                    minus t0, as in the NBS toolbox)
+    clusterMetric   'extent', 'mass' or 'intensity'                  ['extent']
+                    (extent counts nodes summed across layers; mass sums the
+                    edge statistics; intensity sums each minus t0, as in
+                    the NBS toolbox)
     layerAdjacency  'consecutive' or 'independent'                   ['consecutive']
 
   Output
     clusters  struct array: .nodes, .layerBins (also .freqBins), .extent,
               .mass, .intensity, .testStat (the chosen metric), .tail,
-              .nodeFreqIdx (sites), .nodeMask and .nodeMass
+              .nodeFreqIdx (linear index of each member node in each
+              layer), .nodeMask and .nodeMass
 
   See also MNBS_EDGESTAT_GROUP, MNBS_PERMUTE, MNBS_ANALYZE.
 

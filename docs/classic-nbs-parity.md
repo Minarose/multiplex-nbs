@@ -1,12 +1,12 @@
 # Classic NBS and Multiplex-NBS
 
-Select **Classic NBS** to test connected edges in one undirected network per observation. Select **Multiplex-NBS** to test components of node–layer sites across an ordered axis. Both modes repeat the edge tests, thresholding, and component search for every permutation and compare each observed component to the largest permuted component statistic. The component carries the corrected p-value. [Original NBS paper](https://doi.org/10.1016/j.neuroimage.2010.06.041)
+Select **Classic NBS** to test connected edges in one undirected network per observation. Select **Multiplex-NBS** to test components of nodes linked across an ordered axis. Both modes repeat the edge tests, thresholding, and component search for every permutation and compare each observed component to the largest permuted component statistic. The component carries the corrected p-value. [Original NBS paper](https://doi.org/10.1016/j.neuroimage.2010.06.041)
 
 | Setting | Classic NBS | Multiplex-NBS |
 |---|---|---|
 | Inference domain | One matrix per observation, or one prespecified slice of a stack | All supplied layers |
-| Connections | Retained edges join their endpoints | Retained edges join endpoints within a layer. With consecutive adjacency, shared active nodes join neighboring layers |
-| Extent | Count of retained undirected edges | Count of distinct node–layer sites |
+| Links | Retained edges join their endpoints | Retained edges join endpoints within a layer. With consecutive adjacency, shared active nodes join neighboring layers |
+| Extent | Count of retained undirected edges | Count of the nodes in a component summed across layers, so a node that participates in several layers is counted once in each |
 | Weighted statistic | Mass sums the full tail-adjusted retained edge statistics; intensity sums each minus the primary threshold | The same two choices, over the component's retained edges in every layer |
 | Correction | Largest component within the selected matrix, across requested tails | Largest component across layers and requested tails |
 | Result index | The analyzed slice has local index 1. The report includes its original layer number and axis value | Layer indices follow the input stack |

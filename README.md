@@ -21,9 +21,9 @@ measured at successive time points or frequencies.
 
 | Method | What counts as connected | Use when |
 |---|---|---|
-| **Classic NBS** | Edges sharing regions, in one network (or one layer chosen in advance) | You test a single network |
+| **Classic NBS** | Edges sharing nodes (brain regions), in one network (or one layer chosen in advance) | You test a single network |
 | **Layer-wise NBS** | As classic, separately in every layer; one correction across all layers | You want to know which layers show an effect |
-| **Multiplex-NBS** | Also a region with itself in the next layer, so a component can span layers | An effect may persist across time or frequency |
+| **Multiplex-NBS** | Also a node with itself in the next layer, so a component can span layers | An effect may persist across time or frequency |
 
 ## Desktop app (no programming)
 
@@ -103,8 +103,8 @@ disp(result.significant)
 
 ## Your data
 
-One undirected connectivity matrix per participant (regions × regions), or one per
-layer, with the same regions in the same order for everyone, plus group labels, pair
+One undirected connectivity matrix per participant (nodes × nodes), or one per
+layer, with the same nodes in the same order for everyone, plus group labels, pair
 IDs or a design matrix. Load a single `.npz`/`.mat` file, or one ZIP of participant
 files per group. See [Data format](docs/data-format.md).
 
@@ -117,7 +117,7 @@ files per group. See [Data format](docs/data-format.md).
 [Limitations](docs/limitations.md) · [Security and privacy](docs/security-and-privacy.md)
 
 A corrected p-value applies to a **component as a whole**, not to its individual edges,
-regions or layers. Choose the method, threshold and component measure before looking at
+nodes or layers. Choose the method, threshold and component measure before looking at
 results. See [Interpreting results](docs/interpreting-results.md).
 
 ## Citing

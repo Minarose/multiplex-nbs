@@ -1,29 +1,31 @@
 function clusters = mnbs_components(Tef, iUT, jUT, nNodes, t0, tail, clusterMetric, layerAdjacency)
-%MNBS_COMPONENTS Connected components of region-layer sites.
+%MNBS_COMPONENTS Connected components of nodes across layers.
 %
 %   clusters = mnbs_components(Tef, iUT, jUT, nNodes, t0)
 %   clusters = mnbs_components(Tef, iUT, jUT, nNodes, t0, tail, clusterMetric, layerAdjacency)
 %
 %   Keeps edges whose statistic exceeds the threshold t0. A kept edge joins
-%   its two regions within a layer; with 'consecutive' adjacency a region
+%   its two nodes within a layer; with 'consecutive' adjacency a node
 %   active in two neighbouring layers is also joined to itself. No inference
 %   is done here.
 %
 %   Inputs
 %     Tef             edges-by-layers statistic map
 %     iUT, jUT        endpoints of each edge (upper triangle, 1-based)
-%     nNodes          number of regions
+%     nNodes          number of nodes
 %     t0              primary threshold
 %     tail            'right', 'left' or 'both' (signs kept separate)  ['right']
-%     clusterMetric   'extent' (number of sites), 'mass' or 'intensity' ['extent']
-%                     (mass sums the edge statistics; intensity sums each
-%                     minus t0, as in the NBS toolbox)
+%     clusterMetric   'extent', 'mass' or 'intensity'                  ['extent']
+%                     (extent counts nodes summed across layers; mass sums the
+%                     edge statistics; intensity sums each minus t0, as in
+%                     the NBS toolbox)
 %     layerAdjacency  'consecutive' or 'independent'                   ['consecutive']
 %
 %   Output
 %     clusters  struct array: .nodes, .layerBins (also .freqBins), .extent,
 %               .mass, .intensity, .testStat (the chosen metric), .tail,
-%               .nodeFreqIdx (sites), .nodeMask and .nodeMass
+%               .nodeFreqIdx (linear index of each member node in each
+%               layer), .nodeMask and .nodeMass
 %
 %   See also MNBS_EDGESTAT_GROUP, MNBS_PERMUTE, MNBS_ANALYZE.
 %

@@ -58,7 +58,7 @@ it. If *Windows protected your PC* appears, choose **More info → Run anyway**.
 [minarose.github.io/multiplex-nbs](https://minarose.github.io/multiplex-nbs/) runs the same
 analysis code in a web browser, with nothing to install; files are read by the browser and
 never uploaded. It suits trying the app and small to moderate datasets. A browser tab has
-limited memory and uses one processor core, so large studies (many participants, regions or
+limited memory and uses one processor core, so large studies (many participants, nodes or
 layers, or many thousands of permutations) may run slowly or not load; use the desktop app
 or the Python package for those.
 
@@ -81,13 +81,25 @@ compare its SHA-256 checksum with the `.sha256` file on the release page
    for results you report). The component statistic is Extent or Mass; under Mass,
    **Subtract the threshold from each edge** gives intensity as defined in the NBS
    toolbox. Choose these before looking at results.
-4. **Results.** The table lists components; click one to see it in the figures:
+4. **Results.** The table lists components, with their extent (edges in Classic NBS, nodes
+   in Layer-wise NBS, nodes across layers in Multiplex-NBS) and number of distinct nodes.
+   In Multiplex-NBS, extent counts the nodes in a component summed across layers, so a
+   node that participates in several layers is counted once in each. Click a component to
+   see it in the figures, or use **Show component** (a menu with ◀ and ▶) beside the
+   figures:
    - **Layer profile:** the distribution of suprathreshold edges and participating
-     regions across layers, highlighting those belonging to the selected component.
+     nodes across layers, highlighting those belonging to the selected component.
      Point at a bar for exact values.
-   - **Node × layer:** which regions belong to the component in which layers.
+   - **Node × layer:** which nodes belong to the component in which layers. Darker
+     cells have more edges. **All significant components** shows them together in
+     one grid; click a coloured cell to select its component. **Colours** offers two
+     palettes, one starting with teal and one with orange, or only the selected
+     component highlighted (used automatically for eight or more components). Mono mode uses stripes instead.
    - **Brain:** the component on a glass brain (left, right, axial and coronal views, or
      one large view), with playback through the layers. Needs MNI coordinates.
+     **Merge all layers** draws each distinct edge once, coloured by component,
+     by its median layer value or by the number of layers it appears in. Only the
+     component as a whole is tested; individual edges are descriptive.
    - **All layers:** every layer the component spans; click one to open it in Brain.
    - **Null distribution:** how the extent, mass or intensity of the selected component compares
      with the maximum component statistic obtained in each permutation, with the
@@ -102,9 +114,9 @@ Light, Dark and Mono (black and white) modes are at the bottom of the sidebar.
 
 | Problem | What to do |
 |---|---|
-| The Brain tab shows a circle instead of a brain | Add coordinates (regions × 3, MNI mm) with **Node coordinates…** on the Data page. |
+| The Brain tab shows a circle instead of a brain | Add coordinates (nodes × 3, MNI mm) with **Node coordinates…** on the Data page. |
 | "Matrices must be symmetric" | The app tests undirected networks; symmetrise directed matrices first, e.g. (A + Aᵀ)/2, if that suits your measure. |
 | A `.mat` file will not open | Save it with `save(file, ..., '-v7')`; MATLAB `-v7.3` files are not supported. |
-| Running is slow | Time grows with permutations × layers × regions². Try 999 permutations to explore, then the final number once. |
+| Running is slow | Time grows with permutations × layers × nodes². Try 999 permutations to explore, then the final number once. |
 
 Report other problems on the [issue tracker](https://github.com/Minarose/multiplex-nbs/issues).

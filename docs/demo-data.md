@@ -6,21 +6,21 @@ its group difference is planted and is not a finding about the source cohort.
 
 The template is adapted from the openly licensed
 [Škoch et al. (2022) dataset](https://doi.org/10.1038/s41597-022-01596-9).
-The authors provide 90-region connectivity matrices for 88 healthy adults under
+The authors provide 90-node connectivity matrices for 88 healthy adults under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Source files: [OSF repository](https://osf.io/yw5vf/),
 [matrix archive](https://osf.io/download/6823g/),
-[region labels](https://osf.io/download/6a8jx/).
+[AAL region labels](https://osf.io/download/6a8jx/).
 
 ## What is empirical and what is simulated?
 
 | Part | Origin |
 |---|---|
-| Region names and baseline connections | Published structural connectome |
-| 32-region template | Mean of the 88 matrices, symmetrized, zero diagonal; selected bilateral sensorimotor, occipital and parietal regions |
+| Node names and baseline edges | Published structural connectome |
+| 32-node template | Mean of the 88 matrices, symmetrized, zero diagonal; selected bilateral sensorimotor, occipital and parietal regions |
 | Forty observations, two groups of twenty | Simulated |
 | Eight time layers, 0–350 ms | Simulated; the original structural data have no time axis |
-| Group difference at 100–200 ms | Planted in three connections linking left precentral, postcentral, superior parietal and precuneus regions |
+| Group difference at 100–200 ms | Planted in three edges linking the left precentral, postcentral, superior parietal and precuneus nodes |
 | Node coordinates | AAL region centroids in MNI mm (Tzourio-Mazoyer et al., 2002), used by the Brain view |
 
 The source matrix is divided by its largest off-diagonal entry. Independent
@@ -33,7 +33,7 @@ probabilities or a biophysical model of time-resolved connectivity.
 Run the demo with its default right-tailed independent-groups test, threshold 3,
 extent, 9,999 permutations and permutation seed 1. The output records both the
 simulation provenance and analysis settings. A significant component supports
-component-level inference; its membership can extend beyond the planted sites
+component-level inference; its membership can extend beyond the planted nodes
 because of random noise. Individual nodes, edges and time points do not acquire
 their own corrected significance from membership.
 
@@ -46,7 +46,7 @@ python tools/prepare_open_demo.py --source-dir /path/to/source-files
 ```
 
 The script checks the recorded SHA-256 hashes before deriving the bundled
-template. The original 1-based region IDs are `1, 2, 19, 20, 43, …, 70`.
+template. The original 1-based AAL region IDs are `1, 2, 19, 20, 43, …, 70`.
 The bundle contains only the aggregate template, labels, provenance and license.
 The source does not include coordinates, so the example uses the centroids of
 the same AAL regions in the AAL atlas for SPM12 (mean voxel position, MNI mm),

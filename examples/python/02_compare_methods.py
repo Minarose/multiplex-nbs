@@ -3,7 +3,7 @@
 - Classic NBS tests one layer chosen in advance (here 100 ms).
 - Layer-wise NBS tests every layer; components stay in their layer, and one
   permutation correction covers all layers.
-- Multiplex-NBS links a region to itself in neighbouring layers, so an effect that
+- Multiplex-NBS links a node to itself in neighbouring layers, so an effect that
   persists over time forms one component.
 
 Choose the method before seeing results; running all three and keeping the best one
@@ -25,4 +25,4 @@ for name, result in results.items():
     for c in significant:
         span = c["axis_values"]
         when = f"{span[0]:g} ms" if len(span) == 1 else f"{span[0]:g}–{span[-1]:g} ms"
-        print(f"  #{c['id']}: p = {c['p_fwe']:.3g}, extent {c['extent']}, {c['n_regions']} regions, {when}")
+        print(f"  #{c['id']}: p = {c['p_fwe']:.3g}, extent {c['extent']}, {c['n_regions']} distinct nodes, {when}")

@@ -34,7 +34,7 @@ data : dict or array_like
 group : array_like, optional
     Group labels or pair IDs when ``data`` is an array.
 method : {"multiplex", "layerwise", "classic"}
-    ``"multiplex"`` (default): a region stays linked to itself in the next layer
+    ``"multiplex"`` (default): a node stays linked to itself in the next layer
     while active, so a component can span layers. ``"layerwise"``: components stay
     within each layer; one correction covers all layers. ``"classic"``: the
     original NBS on one network (or one prespecified ``layer`` of a stack).
@@ -48,11 +48,12 @@ tail : {"right", "left", "both"}
     Direction tested. ``"both"`` forms positive and negative components separately
     and corrects over both with one maximum.
 metric : {"extent", "mass", "intensity"}
-    Component statistic, available for every method. ``"extent"``: region–layer
-    sites (multiplex/layer-wise) or edges (classic). ``"mass"``: the summed
-    statistic of the component's suprathreshold edges. ``"intensity"``: mass with the
-    threshold subtracted from each edge, i.e. the summed excess over the threshold
-    (intensity in NBS Connectome v1.2).
+    Component statistic, available for every method. ``"extent"``: edges (classic),
+    nodes (layer-wise) or nodes across layers (multiplex: the nodes in a component
+    summed across layers, so a node that participates in several layers is counted
+    once in each). ``"mass"``: the summed statistic of the component's suprathreshold
+    edges. ``"intensity"``: mass with the threshold subtracted from each edge, i.e.
+    the summed excess over the threshold (intensity in NBS Connectome v1.2).
 n_perm : int
     Number of random permutations (default 9999). The smallest attainable p is
     1/(n_perm + 1); use at least 5000 for reported results.
@@ -79,9 +80,9 @@ dict
     JSON-compatible result. Key fields:
 
     - ``clusters``: one dict per observed component with ``id``, ``p_fwe``,
-      ``extent``, ``mass``, ``tail``, ``nodes`` (1-based regions), ``layer_bins``
-      (1-based layers) and ``sites`` ([region, layer] pairs).
-    - ``statistic`` (edges × layers) and ``edges`` (1-based region pairs).
+      ``extent``, ``mass``, ``tail``, ``nodes`` (1-based), ``layer_bins``
+      (1-based layers) and ``sites`` ([node, layer] pairs).
+    - ``statistic`` (edges × layers) and ``edges`` (1-based node pairs).
     - ``null_max``: the largest component in each permutation.
     - ``config``, ``dataset``, ``software``: everything needed to reproduce the run.
     - ``methods``: a methods paragraph to adapt for a paper.
@@ -94,7 +95,7 @@ multiplex_nbs, layerwise_nbs, classic_nbs, components, report, save_results
 Notes
 -----
 The corrected p-value applies to a component as a whole: it does not make any
-single edge, region or layer significant, and the first and last layers of a
+single edge, node or layer significant, and the first and last layers of a
 component are not corrected estimates of where an effect starts or stops.
 
 References
@@ -119,7 +120,7 @@ multiplex_nbs(data, group=None, **options)
 ```text
 Multiplex-NBS: components that can continue across neighbouring layers.
 
-A region active in two adjacent layers (time points, frequency bins, ...) is
+A node active in two adjacent layers (time points, frequency bins, ...) is
 linked to itself, so an effect that persists across layers forms one component
 and is tested once. Equivalent to ``nbs(data, group, method="multiplex", ...)``;
 see :func:`nbs` for every option and the returned fields.
@@ -173,10 +174,10 @@ Bundle arrays into a validated Multiplex-NBS dataset.
 
 Parameters
 ----------
-W : array_like, shape (observations, regions, regions[, layers])
+W : array_like, shape (observations, nodes, nodes[, layers])
     One undirected (symmetric) connectivity matrix per observation, or one stack of
     matrices per observation along an ordered axis such as time or frequency.
-    Every observation must use the same regions in the same order.
+    Every observation must use the same nodes (brain regions) in the same order.
 group : array_like, shape (observations,), optional
     Group labels (two-sample design) or pair IDs, each appearing twice
     (paired design). Labels may be numbers or text.
@@ -192,9 +193,9 @@ axis_values : array_like, shape (layers,), optional
 axis_name, axis_unit : str
     Label and unit of the layer axis, e.g. ``"Frequency"`` and ``"Hz"``.
 node_labels : sequence of str, optional
-    Region names, in the order of ``W``'s rows.
-node_coordinates : array_like, shape (regions, 3), optional
-    Region centres, used only for brain figures. MNI millimetres are expected for
+    Node names, in the order of ``W``'s rows.
+node_coordinates : array_like, shape (nodes, 3), optional
+    Node centres, used only for brain figures. MNI millimetres are expected for
     glass-brain outlines.
 coordinate_space : str
     Description of the coordinate space, e.g. ``"MNI (mm)"``.
@@ -231,9 +232,9 @@ Load a dataset from a NumPy ``.npz`` or MATLAB v7 ``.mat`` file.
 Parameters
 ----------
 path : str or pathlib.Path
-    ``.npz``: ``W`` shaped (observations, regions, regions[, layers]).
-    ``.mat``: ``W`` as a cell array with one regions × regions × layers matrix per
-    observation, or numeric regions × regions × layers × observations.
+    ``.npz``: ``W`` shaped (observations, nodes, nodes[, layers]).
+    ``.mat``: ``W`` as a cell array with one nodes × nodes × layers matrix per
+    observation, or numeric nodes × nodes × layers × observations.
     Optional fields in either format: ``group``, ``X``, ``C``, ``stat_type``,
     ``exchange_blocks``, ``axis_values``, ``axis_name``, ``axis_unit``,
     ``node_labels``, ``node_coordinates``. MATLAB ``-v7.3`` (HDF5) files are not
@@ -281,7 +282,7 @@ build_dataset(groups, *, variable=None, axis_name='Layer', axis_unit='', first_v
 ```text
 Assemble a dataset from one ZIP archive of participant files per group.
 
-Each ZIP holds one file per participant: ``.mat`` or ``.npy`` (regions × regions ×
+Each ZIP holds one file per participant: ``.mat`` or ``.npy`` (nodes × nodes ×
 layers), or ``.csv``/``.tsv``/``.txt`` for a single network. Participants are
 ordered by file name within each archive (natural order: 2 before 10).
 
@@ -315,7 +316,7 @@ Load one of the bundled practice datasets. All observations and effects are simu
 Parameters
 ----------
 name : {"brain-network", "two-sample", "paired", "glm"}
-    ``"brain-network"``: 32 regions of an open human structural connectome
+    ``"brain-network"``: 32 nodes of an open human structural connectome
     (Škoch et al., 2022) with MNI coordinates; 40 simulated participants in two
     groups; 8 time windows (0–350 ms). Group A is higher along a left
     sensorimotor–parietal chain at 100–200 ms.
@@ -370,7 +371,8 @@ Returns
 list of dict
     Each with ``id``, ``p_fwe``, ``significant``, ``direction`` ("positive",
     "negative" or "F"), ``extent``, ``mass``, ``intensity``,
-    ``n_regions``, ``regions`` (labels), ``region_indices`` (1-based),
+    ``n_regions`` (number of distinct nodes), ``regions`` (their labels),
+    ``region_indices`` (their 1-based indices),
     ``layers`` (1-based indices) and ``axis_values`` (values of those layers).
 ```
 
@@ -435,7 +437,7 @@ plot_layer_profile(result, component=None, ax=None)
 ```
 
 ```text
-Bar chart of the component's regions in each layer, against everything above threshold.
+Bar chart of the component's nodes in each layer, against everything above threshold.
 
 Parameters
 ----------
@@ -456,7 +458,7 @@ plot_membership(result, component=None, ax=None)
 ```
 
 ```text
-Region × layer grid of the component's sites; shading counts its edges at each site.
+Node × layer grid of the component; shading counts its edges at each node in each layer.
 
 Returns
 -------
@@ -510,7 +512,7 @@ spans every slice. This option must be chosen before viewing results.
 
 Classic NBS accepts one matrix per observation (S,N,N). For a stack
 (S,N,N,L), choose one prespecified 1-based classic_layer. Extent counts
-retained edges in classic mode and active node-layer sites otherwise. In
+retained edges in classic mode and active nodes summed across layers otherwise. In
 every mode, mass sums the retained tail-adjusted edge statistics and
 intensity sums each of them minus the threshold (NBS Connectome intensity).
 Result layer indices address the analyzed slice. config.classic_layer
@@ -531,7 +533,7 @@ build_clusters(statistic, edges, n_nodes, threshold=3.0, tail='right', metric='e
 ```text
 Build clusters from an edge-by-bin map and zero-based edge pairs.
 
-Returned node, bin, and site indices are one-based for MATLAB agreement.
+Returned node and bin indices (also in ``sites``) are one-based for MATLAB agreement.
 ``tail='both'`` keeps the two signs separate. No inference occurs here.
 Edges must be unique upper-triangle pairs; the diagonal is not an edge.
 ```

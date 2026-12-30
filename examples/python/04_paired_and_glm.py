@@ -16,7 +16,7 @@ print("Design columns: intercept, group, covariate. Contrast:", glm["C"])
 result = multiplex_nbs(glm, design="glm-t", n_perm=999)   # Freedman–Lane permutation
 print("GLM t:", result["interpretation"]["headline"])
 for c in components(result, significant_only=True):
-    print(f"  #{c['id']}: p = {c['p_fwe']:.3g}, {c['n_regions']} regions, {c['axis_values']} Hz")
+    print(f"  #{c['id']}: p = {c['p_fwe']:.3g}, {c['n_regions']} distinct nodes, {c['axis_values']} Hz")
 
 # Your own GLM: age as a covariate
 rng = np.random.default_rng(0)

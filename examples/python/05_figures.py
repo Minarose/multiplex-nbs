@@ -9,8 +9,8 @@ from multiplex_nbs import load_demo, multiplex_nbs, plot_layer_profile, plot_mem
 result = multiplex_nbs(load_demo(), n_perm=999)
 
 fig, axes = plt.subplots(3, 1, figsize=(8, 11))
-plot_layer_profile(result, ax=axes[0])      # regions per time window: component vs all above threshold
-plot_membership(result, ax=axes[1])         # region × time grid of the component
+plot_layer_profile(result, ax=axes[0])      # nodes per time window: component vs all above threshold
+plot_membership(result, ax=axes[1])         # node × time grid of the component
 plot_null_distribution(result, ax=axes[2])  # observed size against the permutation maxima
 fig.tight_layout()
 fig.savefig("component_figures.png", dpi=150)

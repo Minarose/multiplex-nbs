@@ -8,11 +8,11 @@ function d = mnbs_load_demo(name)
 %   desktop app, so results agree across tools.
 %
 %   Inputs
-%     name  'brain-network' (default): 32 regions of an open human structural
+%     name  'brain-network' (default): 32 nodes of an open human structural
 %                 connectome with MNI coordinates, 40 simulated participants in
 %                 two groups, 8 time windows (0-350 ms); group 1 is higher
 %                 along a left sensorimotor-parietal chain at 100-200 ms.
-%           'two-sample', 'paired', 'glm': 12 abstract regions, 8 frequency
+%           'two-sample', 'paired', 'glm': 12 abstract nodes, 8 frequency
 %                 bins (4-18 Hz), one study design each.
 %
 %   Output

@@ -12,8 +12,8 @@ CAPTIONS = {
                 "significance through permutation testing."),
     "layerwise": ("Identifies components independently within each layer, with permutation testing controlling "
                   "family-wise error across all layers."),
-    "multiplex": ("Links active regions across adjacent layers, allowing connected components to evolve without "
-                  "requiring identical edges across layers. Significance is assessed through permutation testing."),
+    "multiplex": ("Links active nodes (brain regions) across adjacent layers, allowing connected components to evolve "
+                  "without requiring identical edges across layers. Significance is assessed through permutation testing."),
 }
 
 
@@ -39,14 +39,14 @@ def mix(color, background, amount):
 
 
 def _edge_arc(canvas, P, x, ya, yb, color, width, tag):
-    """An edge between two regions in the same panel: a true half-ellipse bulging to the right.
+    """An edge between two nodes in the same panel: a true half-ellipse bulging to the right.
     Native arcs render as clean curves; splined polylines can look wobbly at small sizes."""
     (x0, y0), (x1, y1) = P(x - 22.5, ya), P(x + 22.5, yb)
     canvas.create_arc(x0, y0, x1, y1, start=-90, extent=180, style="arc", outline=color, width=width, tags=tag)
 
 
 def draw_method_figure(canvas, c, family, mode, legend=True, labels=True):
-    """Regions A–F in four tilted panels: one network at successive time points or frequencies.
+    """Nodes A–F in four tilted panels: one network at successive time points or frequencies.
 
     The drawing is the original overview figure; the panels sit along a time or frequency axis."""
     canvas.configure(bg=c["field"])
@@ -85,7 +85,7 @@ def draw_method_figure(canvas, c, family, mode, legend=True, labels=True):
         for y in (115, 185, 255):
             canvas.create_line(*P(x - 30, y), *P(x + 40, y - 24), fill=grid)
         if point and linked:
-            # The same region at the previous point.
+            # The same node at the previous point.
             y = rows[component[point][0][0]]
             canvas.create_line(*P(points[point - 1] + 6, y), *P(x - 6, y), fill=c["wire"],
                                width=max(1.5, 2 * scale), dash=(7, 6), tags="coupling")
@@ -121,7 +121,7 @@ def draw_method_figure(canvas, c, family, mode, legend=True, labels=True):
     y = height - legend_h / 2
     items = [("Edge above threshold", ())]
     if linked:
-        items.append(("Same region at the next point", (5, 4)))
+        items.append(("Same node at the next point", (5, 4)))
     measure = font.Font(family=family, size=text_px)
     total = sum(24 + measure.measure(label) for label, _ in items) + 30 * (len(items) - 1)
     x = (width - total) / 2
@@ -164,7 +164,7 @@ def draw_null_sketch(canvas, c, family):
 
 
 def draw_data_sketch(canvas, c, family):
-    """Participants × regions × regions × layers, drawn as a stack of matrices per participant."""
+    """Participants × nodes × nodes × layers, drawn as a stack of matrices per participant."""
     canvas.configure(bg=c["field"])
     canvas.delete("all")
     width, height = canvas.winfo_width(), canvas.winfo_height()
@@ -190,5 +190,5 @@ def draw_data_sketch(canvas, c, family):
                                             y0 + (i + 1) * cell - 2, fill=c["wire"], outline="")
         label = ("Participant 1", "Participant 2", "…  Participant n")[person]
         canvas.create_text(x0 + size / 2 + 18, y0 + size + 44, text=label, fill=c["paper_muted"], font=(family, -13))
-    canvas.create_text(width / 2, height - 12, text="Each participant: regions × regions, one matrix per layer "
+    canvas.create_text(width / 2, height - 12, text="Each participant: nodes × nodes, one matrix per layer "
                        "(time point or frequency bin)", fill=c["paper"], font=(family, -13))

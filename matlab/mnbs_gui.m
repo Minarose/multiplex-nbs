@@ -34,7 +34,7 @@ info=uilabel(form,'Text','Start with the demo or load a dataset.','WordWrap','on
 label(form,'Third axis name                 Unit (optional)',4);
 axisName=uieditfield(form,'text','Value','Layer','ValueChangedFcn',@invalidate); axisName.Layout.Row=5; axisName.Layout.Column=1;
 axisUnit=uieditfield(form,'text','Value','','ValueChangedFcn',@invalidate); axisUnit.Layout.Row=5; axisUnit.Layout.Column=2;
-label(form,'Connections between slices',6);
+label(form,'Links between slices',6);
 adjacency=uidropdown(form,'Items',{'consecutive','independent'},'ValueChangedFcn',@invalidate); adjacency.Layout.Row=7; adjacency.Layout.Column=[1 2];
 label(form,'Design',8);
 test=uidropdown(form,'Items',{'Independent groups','Paired observations','GLM contrast'},'ValueChangedFcn',@invalidate); test.Layout.Row=9; test.Layout.Column=[1 2];
@@ -43,7 +43,7 @@ threshold=uieditfield(form,'numeric','Value',3,'Limits',[0 Inf],'LowerLimitInclu
 label(form,'Direction / tail',12);
 tail=uidropdown(form,'Items',{'Right (positive)','Left (negative)','Both (joint correction)'},'ValueChangedFcn',@invalidate); tail.Layout.Row=13; tail.Layout.Column=[1 2];
 label(form,'Cluster statistic',14);
-metric=uidropdown(form,'Items',{'Extent: node-layer sites','Mass: summed edge statistics'},'ValueChangedFcn',@invalidate); metric.Layout.Row=15; metric.Layout.Column=[1 2];
+metric=uidropdown(form,'Items',{'Extent: nodes across layers','Mass: summed edge statistics'},'ValueChangedFcn',@invalidate); metric.Layout.Row=15; metric.Layout.Column=[1 2];
 % Intensity is mass with the threshold subtracted from each edge, offered only under Mass.
 subtract=uicheckbox(form,'Text','Subtract the threshold from each edge (= NBS intensity)','Value',false,'Enable','off', ...
     'Tooltip',['Sums each edge statistic minus the threshold instead of the full statistic. This equals ' ...
@@ -228,7 +228,7 @@ controls={axisName,axisUnit,adjacency,loadButton,demoButton,test,threshold,tail,
         if numel(nodeLabels)==N && N<=30
             heat.YTick=1:N; heat.YTickLabel=nodeLabels;
         end
-        title(heat,'Significant cluster coverage (descriptive sites, p_{FWE} ≤ 0.05)');
+        title(heat,'Significant cluster coverage (descriptive nodes, p_{FWE} ≤ 0.05)');
         histogram(histogramAxes,result.nullMax,'FaceColor',accent,'EdgeColor','none');
         xlabel(histogramAxes,['Maximum cluster ' result.options.clusterMetric]); ylabel(histogramAxes,'Permutations');
         title(histogramAxes,'Null maximum distribution');

@@ -19,7 +19,7 @@ MODES = {"multiplex": "Multiplex-NBS", "layerwise": "Layer-wise NBS", "classic":
 MODE_NOTES = {
     "classic": "Tests one layer you choose in advance. A component is a set of connected edges in that layer.",
     "layerwise": "Runs classic NBS in every layer. Components stay within their layer, and one correction covers all layers.",
-    "multiplex": "Links a region to itself in neighbouring layers, so a component can span layers. One correction covers all layers.",
+    "multiplex": "Links a node to itself in neighbouring layers, so a component can span layers. One correction covers all layers.",
 }
 
 
@@ -40,7 +40,7 @@ DEMOS = {"brain-network": "Brain network over time",
          "two-sample": "Two independent groups", "paired": "Paired conditions",
          "glm": "Groups with a covariate (GLM)"}
 DEMO_NOTES = {
-    "brain-network": ("32 regions from an open human structural connectome, with MNI coordinates so the brain "
+    "brain-network": ("32 nodes from an open human structural connectome, with MNI coordinates so the brain "
                       "view works. 40 simulated participants in two groups, 8 time windows from 0 to 350 ms. "
                       "Group A is higher along a left sensorimotor–parietal chain at 100–200 ms."),
     "two-sample": ("12 nodes, 40 synthetic participants in two groups of 20, 8 frequency bins from 4 to 18 Hz. "
@@ -402,7 +402,7 @@ def _current_dataset(app, parent):
     _text(card, app.name, "CardTitle.TLabel", pady=(4, 8))
     axis = desc["axis"]
     count = desc["layer_count"]
-    facts = [f"{desc['subjects']} observations", f"{desc['nodes']} regions",
+    facts = [f"{desc['subjects']} observations", f"{desc['nodes']} nodes",
              f"{count} {'layer' if count == 1 else 'layers'} ({axis['name']}{', ' + axis['unit'] if axis['unit'] else ''})"]
     _text(card, "   ·   ".join(facts), "Card.TLabel", pady=(0, 6))
     groups = desc["group_counts"]
@@ -439,11 +439,11 @@ def _open_panel(app, parent):
     _text(single, "One combined file", "CardTitle.TLabel", pady=(0, 8))
     _text(single, "A NumPy .npz or MATLAB v7 .mat file that holds every participant. Store the matrices as W "
                   "and one group label per participant as group.", "Card.TLabel")
-    _text(single, "W       participants × regions × regions × layers\n"
+    _text(single, "W       participants × nodes × nodes × layers\n"
                   "group   one label per participant\n"
                   "optional: axis_values, node_labels, node_coordinates", "CardCode.TLabel", pady=(2, 12))
     _text(single, "For one network per participant, leave out the layer dimension. MATLAB arrays use "
-                  "regions × regions × layers × participants.", "CardMuted.TLabel")
+                  "nodes × nodes × layers × participants.", "CardMuted.TLabel")
     _button(_bar(single), "Choose file…", lambda: _import_dataset(app), True)
 
     _text(zipped, "One ZIP per group", "CardTitle.TLabel", pady=(0, 8))
@@ -451,7 +451,7 @@ def _open_panel(app, parent):
                   "all the ZIPs together. Each ZIP becomes one group.", "Card.TLabel")
     _text(zipped, "Control.zip\n   sub-01.mat\n   sub-02.mat   …\nPatient.zip\n   sub-31.mat   …",
           "CardCode.TLabel", pady=(2, 12))
-    _text(zipped, "Use .mat or .npy files (regions × regions × layers), or .csv, .tsv or .txt for one network. "
+    _text(zipped, "Use .mat or .npy files (nodes × nodes × layers), or .csv, .tsv or .txt for one network. "
                   "Participants are ordered by file name.", "CardMuted.TLabel")
     _button(_bar(zipped), "Choose group ZIPs…", lambda: _archives(app), True)
     _text(parent, "Brain coordinates are optional and can be added after loading with Node coordinates. "
@@ -459,7 +459,7 @@ def _open_panel(app, parent):
 
 
 DEMO_FACTS = {
-    "brain-network": "32 brain regions · 40 participants in two groups · 8 time windows · brain coordinates",
+    "brain-network": "32 nodes · 40 participants in two groups · 8 time windows · brain coordinates",
     "two-sample": "12 nodes · 40 participants in two groups · 8 frequency bins",
     "paired": "12 nodes · 20 participants × 2 conditions · 8 frequency bins",
     "glm": "12 nodes · 40 participants · 8 frequency bins · design matrix with a covariate",
@@ -496,8 +496,8 @@ def _demo_panel(app, parent):
 def data_page(app, parent):
     """Render the data source choice, the loaded dataset and its editors."""
     ttk.Label(parent, text="Data", style="PageTitle.TLabel").pack(anchor="w", pady=(0, 14))
-    _text(parent, "Each participant contributes one connectivity matrix (regions × regions), or a stack of "
-                  "matrices across time points or frequency bins. Every participant needs the same regions in "
+    _text(parent, "Each participant contributes one connectivity matrix (nodes × nodes), or a stack of "
+                  "matrices across time points or frequency bins. Every participant needs the same nodes in "
                   "the same order, plus a group label.", "Lead2.TLabel", pady=(0, 28))
     if app.description:
         _current_dataset(app, parent)
@@ -530,11 +530,10 @@ def _threshold_unit(mode, design):
     return "t"
 
 
-def _metric_options(mode):
+def _metric_options(method):
     """Extent or mass. Intensity is mass with the threshold subtracted, a check box under Mass."""
-    if mode == "classic":
-        return {"extent": "Extent · number of edges", "mass": "Mass · summed edge statistics"}
-    return {"extent": "Extent · number of node–layer sites", "mass": "Mass · summed edge statistics"}
+    counts = {"classic": "edges", "layerwise": "nodes"}.get(method, "nodes across layers")
+    return {"extent": f"Extent · number of {counts}", "mass": "Mass · summed edge statistics"}
 
 
 SUBTRACT_LABEL = "Subtract the threshold from each edge*"
@@ -642,7 +641,7 @@ def model_page(app, parent):
 
     def draft():
         mode, design = selection()
-        opts = _metric_options(mode)
+        opts = _metric_options(_key(MODES, mode_var.get()))
         values = {"inference_mode": mode, "design": design,
                   "threshold": threshold.get(), "tail": _key(TAILS, tail_var.get()),
                   "metric": "intensity" if _key(opts, metric_var.get()) == "mass" and subtract.get()
@@ -686,7 +685,7 @@ def model_page(app, parent):
         show_fields((layer_caption, layer_widget), classic)
         mode_note.configure(text=MODE_NOTES[_key(MODES, mode_var.get())])
         show_fields((method_caption, method_widget), design.startswith("glm"))
-        options = _metric_options(mode)
+        options = _metric_options(_key(MODES, mode_var.get()))
         metric_widget.configure(values=list(options.values()))
         if metric_var.get() not in options.values():
             metric_var.set(options["extent"])
@@ -729,7 +728,7 @@ def model_page(app, parent):
         elif count > 1:
             scope = "Components stay within each layer. Component p-values still account for the search across all layers."
         else:
-            scope = "Multiplex extent counts participating node–layer sites, including on a single input layer."
+            scope = "Multiplex extent counts participating nodes, including on a single input layer."
         if classic and not layer.get() and not issue:
             issue = f"Choose a prespecified {axis['name'].lower()} layer for Classic NBS."
         if not threshold.get().strip() and not issue:

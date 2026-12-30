@@ -7,16 +7,16 @@ function result = mnbs_analyze(W, design, opts)
 %
 %   Tests an effect at every edge in every layer, keeps the edges whose
 %   statistic exceeds a primary threshold, joins them into connected
-%   components of region-layer sites, and gives each component a family-wise
+%   components of nodes across layers, and gives each component a family-wise
 %   corrected p-value from the permutation distribution of the largest
 %   component. Layers are successive time points, frequency bins or another
 %   ordered measurement of the same network.
 %
 %   Inputs
 %     W      Connectivity. A cell array with one N-by-N-by-L matrix per
-%            observation (N regions, L layers), or a numeric S-by-N-by-N-by-L
-%            array (S observations). Matrices must be real, finite and
-%            symmetric, with the same regions in the same order throughout.
+%            observation (N nodes, i.e. brain regions; L layers), or a numeric
+%            S-by-N-by-N-by-L array (S observations). Matrices must be real,
+%            finite and symmetric, with the same nodes in the same order.
 %     group  Numeric vector with one entry per observation:
 %            - two group labels (default): Welch t, first sorted label minus
 %              the second; or
@@ -29,7 +29,7 @@ function result = mnbs_analyze(W, design, opts)
 %     opts   Optional struct with any of these fields (default in brackets):
 %              .t0             primary threshold                          [3]
 %              .tail           'right', 'left' or 'both'                  ['right']
-%              .clusterMetric  'extent' (region-layer sites), 'mass'      ['extent']
+%              .clusterMetric  'extent' (nodes across layers), 'mass'     ['extent']
 %                              (summed edge statistics) or 'intensity'
 %                              (mass minus t0 per edge, as in NBS)
 %              .layerAdjacency 'consecutive' = Multiplex-NBS              ['consecutive']
@@ -54,8 +54,9 @@ function result = mnbs_analyze(W, design, opts)
 %   Output
 %     result  struct with fields
 %       .clusters     one element per observed component, with .nodes
-%                     (regions), .layerBins (layers), .extent, .mass,
-%                     .intensity, .tail, .p_FWE and .nodeFreqIdx (sites)
+%                     (distinct nodes), .layerBins (layers), .extent, .mass,
+%                     .intensity, .tail, .p_FWE and .nodeFreqIdx (linear
+%                     index of each member node in each layer)
 %       .pvalues      corrected p-value of each component
 %       .significant  table of components with p_FWE <= opts.alpha (id,
 %                     nNodes, nFreqBins, freqMin, freqMax as layer indices,
@@ -65,8 +66,11 @@ function result = mnbs_analyze(W, design, opts)
 %       .stats        edge statistics (.Tef, edges-by-layers) and edge list
 %       .axis, .options, .design, .method, .version
 %
+%   Extent counts the nodes in a component summed across layers, so a node
+%   that participates in several layers is counted once in each.
+%
 %   The corrected p-value applies to a component as a whole, not to any of
-%   its edges, regions or layers, and the first and last layers it spans are
+%   its edges, nodes or layers, and the first and last layers it spans are
 %   not corrected estimates of where an effect starts or stops. Classic NBS
 %   on a single network is available in the Python package (classic_nbs) and
 %   the desktop app; see docs/classic-nbs-parity.md.

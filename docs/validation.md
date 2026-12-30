@@ -29,7 +29,7 @@ example (intensity 11.5400132708); see [Classic NBS parity](classic-nbs-parity.m
 ## Error rate under the null
 
 A small simulation (`validation/validate_null.py`) generated 100 datasets per scenario
-with no effect (24 observations, 8 regions, 6 correlated layers, two-sided threshold 3,
+with no effect (24 observations, 8 nodes, 6 correlated layers, two-sided threshold 3,
 extent, 199 permutations). Exact binomial 95% intervals:
 
 | Design | Layers | Any component rejected / 100 | Family-wise error | 95% interval |
@@ -46,8 +46,8 @@ dependence or partial alternatives. Settings and results: [null-calibration.json
 
 ## Demo recovery
 
-On the brain demo (threshold 3, seed 1), multiplex NBS finds one component of 15
-region–time sites spanning 100–250 ms around the planted 100–200 ms chain; classic
+On the brain demo (threshold 3, seed 1), multiplex NBS finds one component with an
+extent of 15 nodes across layers (5 distinct nodes), spanning 100–250 ms around the planted 100–200 ms chain; classic
 NBS at 100 ms finds a 3-edge component. This shows the pipeline recovers a strong planted
 effect; it is not an estimate of power. The extra time point illustrates why component
 membership does not give a precise effect boundary.

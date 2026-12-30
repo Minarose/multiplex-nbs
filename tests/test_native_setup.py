@@ -101,6 +101,15 @@ class NativeModelInteraction(unittest.TestCase):
                 self.assertFalse(box.grid_info())
                 self.assertEqual(self.remember_model()["metric"], "extent")
 
+    def test_extent_option_names_what_each_method_counts(self):
+        menu = self.find(lambda w: isinstance(w, ttk.Combobox) and "Mass · summed edge statistics" in w["values"])
+        for method, unit in (("Layer-wise NBS", "nodes"), ("Classic NBS", "edges"),
+                             ("Multiplex-NBS", "nodes across layers")):
+            with self.subTest(method=method):
+                self.choose(method)
+                self.assertEqual(menu.get(), f"Extent · number of {unit}")
+                self.assertEqual(self.remember_model()["metric"], "extent")
+
     def test_classic_stack_and_one_sample_threshold(self):
         self.run_button().invoke()
         self.assertEqual(self.executed["config"]["inference_mode"], "multiplex")

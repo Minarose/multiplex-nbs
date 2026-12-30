@@ -4,7 +4,7 @@ These functions wrap the inference engine (:func:`multiplex_nbs.analyze`) and th
 input/report helpers used by the desktop app, so a script, the command line and the
 app produce identical results, methods text and exports.
 
-All indices in results are 1-based (region 1 is the first row of ``W``), so results
+All indices in results are 1-based (node 1 is the first row of ``W``), so results
 match the MATLAB toolbox. Every function returns plain Python/NumPy objects.
 """
 from pathlib import Path
@@ -29,10 +29,10 @@ def make_dataset(W, group=None, *, X=None, C=None, stat_type=None, axis_values=N
 
     Parameters
     ----------
-    W : array_like, shape (observations, regions, regions[, layers])
+    W : array_like, shape (observations, nodes, nodes[, layers])
         One undirected (symmetric) connectivity matrix per observation, or one stack of
         matrices per observation along an ordered axis such as time or frequency.
-        Every observation must use the same regions in the same order.
+        Every observation must use the same nodes (brain regions) in the same order.
     group : array_like, shape (observations,), optional
         Group labels (two-sample design) or pair IDs, each appearing twice
         (paired design). Labels may be numbers or text.
@@ -48,9 +48,9 @@ def make_dataset(W, group=None, *, X=None, C=None, stat_type=None, axis_values=N
     axis_name, axis_unit : str
         Label and unit of the layer axis, e.g. ``"Frequency"`` and ``"Hz"``.
     node_labels : sequence of str, optional
-        Region names, in the order of ``W``'s rows.
-    node_coordinates : array_like, shape (regions, 3), optional
-        Region centres, used only for brain figures. MNI millimetres are expected for
+        Node names, in the order of ``W``'s rows.
+    node_coordinates : array_like, shape (nodes, 3), optional
+        Node centres, used only for brain figures. MNI millimetres are expected for
         glass-brain outlines.
     coordinate_space : str
         Description of the coordinate space, e.g. ``"MNI (mm)"``.
@@ -96,9 +96,9 @@ def load_dataset(path):
     Parameters
     ----------
     path : str or pathlib.Path
-        ``.npz``: ``W`` shaped (observations, regions, regions[, layers]).
-        ``.mat``: ``W`` as a cell array with one regions × regions × layers matrix per
-        observation, or numeric regions × regions × layers × observations.
+        ``.npz``: ``W`` shaped (observations, nodes, nodes[, layers]).
+        ``.mat``: ``W`` as a cell array with one nodes × nodes × layers matrix per
+        observation, or numeric nodes × nodes × layers × observations.
         Optional fields in either format: ``group``, ``X``, ``C``, ``stat_type``,
         ``exchange_blocks``, ``axis_values``, ``axis_name``, ``axis_unit``,
         ``node_labels``, ``node_coordinates``. MATLAB ``-v7.3`` (HDF5) files are not
@@ -142,7 +142,7 @@ def save_dataset(data, path):
 def build_dataset(groups, *, variable=None, axis_name="Layer", axis_unit="", first_value=1.0, step=1.0):
     """Assemble a dataset from one ZIP archive of participant files per group.
 
-    Each ZIP holds one file per participant: ``.mat`` or ``.npy`` (regions × regions ×
+    Each ZIP holds one file per participant: ``.mat`` or ``.npy`` (nodes × nodes ×
     layers), or ``.csv``/``.tsv``/``.txt`` for a single network. Participants are
     ordered by file name within each archive (natural order: 2 before 10).
 
@@ -173,7 +173,7 @@ def load_demo(name="brain-network", seed=7):
     Parameters
     ----------
     name : {"brain-network", "two-sample", "paired", "glm"}
-        ``"brain-network"``: 32 regions of an open human structural connectome
+        ``"brain-network"``: 32 nodes of an open human structural connectome
         (Škoch et al., 2022) with MNI coordinates; 40 simulated participants in two
         groups; 8 time windows (0–350 ms). Group A is higher along a left
         sensorimotor–parietal chain at 100–200 ms.
@@ -234,7 +234,7 @@ def nbs(data, group=None, *, method="multiplex", design=None, threshold=3.0, tai
     group : array_like, optional
         Group labels or pair IDs when ``data`` is an array.
     method : {"multiplex", "layerwise", "classic"}
-        ``"multiplex"`` (default): a region stays linked to itself in the next layer
+        ``"multiplex"`` (default): a node stays linked to itself in the next layer
         while active, so a component can span layers. ``"layerwise"``: components stay
         within each layer; one correction covers all layers. ``"classic"``: the
         original NBS on one network (or one prespecified ``layer`` of a stack).
@@ -248,11 +248,12 @@ def nbs(data, group=None, *, method="multiplex", design=None, threshold=3.0, tai
         Direction tested. ``"both"`` forms positive and negative components separately
         and corrects over both with one maximum.
     metric : {"extent", "mass", "intensity"}
-        Component statistic, available for every method. ``"extent"``: region–layer
-        sites (multiplex/layer-wise) or edges (classic). ``"mass"``: the summed
-        statistic of the component's suprathreshold edges. ``"intensity"``: mass with the
-        threshold subtracted from each edge, i.e. the summed excess over the threshold
-        (intensity in NBS Connectome v1.2).
+        Component statistic, available for every method. ``"extent"``: edges (classic),
+        nodes (layer-wise) or nodes across layers (multiplex: the nodes in a component
+        summed across layers, so a node that participates in several layers is counted
+        once in each). ``"mass"``: the summed statistic of the component's suprathreshold
+        edges. ``"intensity"``: mass with the threshold subtracted from each edge, i.e.
+        the summed excess over the threshold (intensity in NBS Connectome v1.2).
     n_perm : int
         Number of random permutations (default 9999). The smallest attainable p is
         1/(n_perm + 1); use at least 5000 for reported results.
@@ -279,9 +280,9 @@ def nbs(data, group=None, *, method="multiplex", design=None, threshold=3.0, tai
         JSON-compatible result. Key fields:
 
         - ``clusters``: one dict per observed component with ``id``, ``p_fwe``,
-          ``extent``, ``mass``, ``tail``, ``nodes`` (1-based regions), ``layer_bins``
-          (1-based layers) and ``sites`` ([region, layer] pairs).
-        - ``statistic`` (edges × layers) and ``edges`` (1-based region pairs).
+          ``extent``, ``mass``, ``tail``, ``nodes`` (1-based), ``layer_bins``
+          (1-based layers) and ``sites`` ([node, layer] pairs).
+        - ``statistic`` (edges × layers) and ``edges`` (1-based node pairs).
         - ``null_max``: the largest component in each permutation.
         - ``config``, ``dataset``, ``software``: everything needed to reproduce the run.
         - ``methods``: a methods paragraph to adapt for a paper.
@@ -294,7 +295,7 @@ def nbs(data, group=None, *, method="multiplex", design=None, threshold=3.0, tai
     Notes
     -----
     The corrected p-value applies to a component as a whole: it does not make any
-    single edge, region or layer significant, and the first and last layers of a
+    single edge, node or layer significant, and the first and last layers of a
     component are not corrected estimates of where an effect starts or stops.
 
     References
@@ -343,7 +344,7 @@ def nbs(data, group=None, *, method="multiplex", design=None, threshold=3.0, tai
 def multiplex_nbs(data, group=None, **options):
     """Multiplex-NBS: components that can continue across neighbouring layers.
 
-    A region active in two adjacent layers (time points, frequency bins, ...) is
+    A node active in two adjacent layers (time points, frequency bins, ...) is
     linked to itself, so an effect that persists across layers forms one component
     and is tested once. Equivalent to ``nbs(data, group, method="multiplex", ...)``;
     see :func:`nbs` for every option and the returned fields.
@@ -396,7 +397,8 @@ def components(result, significant_only=False):
     list of dict
         Each with ``id``, ``p_fwe``, ``significant``, ``direction`` ("positive",
         "negative" or "F"), ``extent``, ``mass``, ``intensity``,
-        ``n_regions``, ``regions`` (labels), ``region_indices`` (1-based),
+        ``n_regions`` (number of distinct nodes), ``regions`` (their labels),
+        ``region_indices`` (their 1-based indices),
         ``layers`` (1-based indices) and ``axis_values`` (values of those layers).
     """
     alpha = result.get("reporting", {}).get("alpha", .05)
@@ -490,7 +492,7 @@ def _axis_label(result):
 
 
 def plot_layer_profile(result, component=None, ax=None):
-    """Bar chart of the component's regions in each layer, against everything above threshold.
+    """Bar chart of the component's nodes in each layer, against everything above threshold.
 
     Parameters
     ----------
@@ -515,11 +517,11 @@ def plot_layer_profile(result, component=None, ax=None):
     created = ax is None
     ax = ax or plt.subplots(figsize=(7.5, 3.8))[1]
     ticks = np.arange(len(values))
-    ax.bar(ticks, active_all, color="#c3cfcd", label="All regions above threshold (same sign)")
+    ax.bar(ticks, active_all, color="#c3cfcd", label="All nodes above threshold (same sign)")
     ax.bar(ticks, in_component, color="#00695c", label=f"Component {c['id']}")
     ax.set_xticks(ticks, [f"{v:g}" for v in values])
     ax.set_xlabel(_axis_label(result))
-    ax.set_ylabel("Active regions")
+    ax.set_ylabel("Active nodes")
     ax.set_title(f"Component {c['id']} · corrected p = {c['p_fwe']:.3g}", loc="left", pad=28)
     ax.legend(frameon=False, ncol=2, loc="lower left", bbox_to_anchor=(0, 1.0), borderaxespad=0.2)
     ax.spines[["top", "right"]].set_visible(False)
@@ -529,7 +531,7 @@ def plot_layer_profile(result, component=None, ax=None):
 
 
 def plot_membership(result, component=None, ax=None):
-    """Region × layer grid of the component's sites; shading counts its edges at each site.
+    """Node × layer grid of the component; shading counts its edges at each node in each layer.
 
     Returns
     -------
@@ -558,8 +560,8 @@ def plot_membership(result, component=None, ax=None):
     ax.set_yticks(range(len(nodes)), [labels[n - 1] for n in nodes])
     ax.set_xticks(range(len(values)), [f"{v:g}" for v in values])
     ax.set_xlabel(_axis_label(result))
-    ax.set_title(f"Component {c['id']}: regions by layer", loc="left")
-    ax.figure.colorbar(image, ax=ax, label="Component edges at the site")
+    ax.set_title(f"Component {c['id']}: nodes by layer", loc="left")
+    ax.figure.colorbar(image, ax=ax, label="Component edges at the node")
     if created:
         ax.figure.tight_layout()
     return ax

@@ -18,8 +18,8 @@ LEADS = {
                "their extent or mass against permutation-derived null distributions. They differ in how connected "
                "components are defined and how layers are incorporated into the analysis."),
     "interpret": ("The corrected p-value applies to the connected component as a whole, not to individual edges, "
-                  "regions, or layers."),
-    "inputs": ("One undirected connectivity matrix per participant, or one matrix per layer, with the same regions "
+                  "nodes, or layers."),
+    "inputs": ("One undirected connectivity matrix per participant, or one matrix per layer, with the same nodes "
                "in the same order for everyone."),
     "cite": f"Multiplex-NBS {__version__}. Record the version and your settings (shown with every result) when you report an analysis.",
 }
@@ -59,12 +59,12 @@ def _method_cards(app, parent):
                     "(mass), optionally with the threshold subtracted (intensity)."),
         "layerwise": ("Identifies connected components independently within each layer, with permutation testing "
                       "controlling family-wise error across all layers.",
-                      "Component statistic: number of region–layer sites (extent) or summed edge statistics "
-                      "(mass), optionally with the threshold subtracted (intensity), within each layer."),
-        "multiplex": ("Links active regions across adjacent layers, allowing connected components to evolve without "
+                      "Component statistic: number of nodes (extent) or summed edge statistics (mass), optionally "
+                      "with the threshold subtracted (intensity), within each layer."),
+        "multiplex": ("Links active nodes across adjacent layers, allowing connected components to evolve without "
                       "requiring identical edges across layers. Significance is assessed through permutation testing.",
-                      "Component statistic: number of region–layer sites (extent) or summed edge statistics "
-                      "(mass), optionally with the threshold subtracted (intensity), across layers."),
+                      "Component statistic: number of nodes (extent) or summed edge statistics (mass), optionally "
+                      "with the threshold subtracted (intensity), summed across layers."),
     }
     cards = []
     for key, name in METHODS.items():
@@ -101,8 +101,9 @@ def reference_page(app, parent, topic):
     if topic == "method":
         _method_cards(app, parent)
         paragraph(parent, "Within a single layer, edge-based and node-based approaches identify the same connected "
-                  "components, but extent counts edges in Classic NBS and participating regions in the node-based "
-                  "methods.", "Muted.TLabel", pady=(18, 0))
+                  "components, but extent counts edges in Classic NBS and participating nodes in the node-based "
+                  "methods. In Multiplex-NBS, extent counts the nodes in a component summed across layers, so a node "
+                  "that participates in several layers is counted once in each.", "Muted.TLabel", pady=(18, 0))
         section(parent, "How the correction works", bullets=(
             "Compute a test statistic for every edge in every layer, such as Welch's t for two groups.",
             "Keep the edges above the primary threshold and find the connected components.",
@@ -128,9 +129,9 @@ def reference_page(app, parent, topic):
         _figure(app, parent, draw_null_sketch, 230)
         section(parent, "What you can say", "A significant component identifies a connected pattern of network "
                 "differences or associations that is unlikely under the null hypothesis, after correction for "
-                "multiple comparisons. The component identifies the regions and layers contributing to this pattern.")
+                "multiple comparisons. The component identifies the nodes and layers contributing to this pattern.")
         section(parent, "What you cannot say", bullets=(
-            "That any individual edge, region, or layer within a significant component is independently significant.",
+            "That any individual edge, node, or layer within a significant component is independently significant.",
             "That the component's boundaries identify precisely where an effect begins or ends. Its spatial and "
             "layer-wise extent is descriptive.",
         ))
@@ -146,13 +147,13 @@ def reference_page(app, parent, topic):
             "Validity depends on the error structure and exchangeability assumptions.",
         ))
         section(parent, "Example", "In the demonstration dataset, Classic NBS at 100 ms identified a component "
-                "containing 3 edges connecting 4 regions (intensity = 8.36, FWE-corrected p = 0.0001; primary "
+                "containing 3 edges connecting 4 nodes (intensity = 8.36, FWE-corrected p = 0.0001; primary "
                 "threshold = 3, 9,999 permutations).")
     elif topic == "inputs":
         _figure(app, parent, draw_data_sketch, 210)
         section(parent, "One combined file", bullets=(
-            "Python .npz: W with shape participants × regions × regions × layers, for example (40, 32, 32, 8).",
-            "MATLAB v7 .mat: W as regions × regions × layers × participants, or a cell array with one entry per participant.",
+            "Python .npz: W with shape participants × nodes × nodes × layers, for example (40, 32, 32, 8).",
+            "MATLAB v7 .mat: W as nodes × nodes × layers × participants, or a cell array with one entry per participant.",
             "Leave out the layer dimension for one network per participant. Matrices must be real, finite and symmetric.",
         ))
         section(parent, "One ZIP per group", "Put each participant's .mat or .npy file (or .csv, .tsv, .txt for one "
@@ -165,7 +166,7 @@ def reference_page(app, parent, topic):
         ))
         section(parent, "Layers and coordinates", bullets=(
             "axis_name, axis_unit and axis_values label the layers, for example Frequency, Hz, 1–100.",
-            "node_coordinates (regions × 3, MNI mm) enable the brain view; node_labels name the regions.",
+            "node_coordinates (nodes × 3, MNI mm) enable the brain view; node_labels name the nodes.",
         ))
     else:
         section(parent, "Original method", "Zalesky A, Fornito A, Bullmore ET. Network-based statistic: identifying "
@@ -183,7 +184,7 @@ def reference_page(app, parent, topic):
                           "² Neurosciences & Mental Health, The Hospital for Sick Children, Toronto, Canada\n"
                           "³ Department of Radiology, College of Medicine, University of Cincinnati, Cincinnati, USA",
                   "Muted.TLabel")
-        section(parent, "Example data", "The brain demo uses 32 regions of the openly licensed structural connectome "
+        section(parent, "Example data", "The brain demo uses 32 nodes of the openly licensed structural connectome "
                 "of Škoch et al. (2022), with AAL centroids (Tzourio-Mazoyer et al., 2002). Participants, groups, "
                 "layers and effects are simulated.")
         section(parent, "Licence and source code", "Multiplex-NBS is free software under the GNU General Public "
