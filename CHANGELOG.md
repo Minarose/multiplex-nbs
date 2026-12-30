@@ -21,4 +21,5 @@ First public release.
 - Python package `multiplex_nbs` with documented functions, a command line
   (`multiplex-nbs`) and optional matplotlib figures.
 - MATLAB toolbox (`mnbs_*` functions) with help text, a GUI and a self-test.
-- Bundled practice datasets shared by the app, Python and MATLAB.
+- Bundled practice datasets shared by the app, Python and MATLAB. All four use frequency
+  layers, 4–18 Hz.

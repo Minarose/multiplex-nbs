@@ -19,8 +19,8 @@ Source files: [OSF repository](https://osf.io/yw5vf/),
 | Node names and baseline edges | Published structural connectome |
 | 32-node template | Mean of the 88 matrices, symmetrized, zero diagonal; selected bilateral sensorimotor, occipital and parietal regions |
 | Forty observations, two groups of twenty | Simulated |
-| Eight time layers, 0–350 ms | Simulated; the original structural data have no time axis |
-| Group difference at 100–200 ms | Planted in three edges linking the left precentral, postcentral, superior parietal and precuneus nodes |
+| Eight frequency layers, 4–18 Hz | Simulated; the original structural data have no frequency axis |
+| Group difference at 8–12 Hz | Planted in three edges linking the left precentral, postcentral, superior parietal and precuneus nodes |
 | Node coordinates | AAL region centroids in MNI mm (Tzourio-Mazoyer et al., 2002), used by the Brain view |
 
 The source matrix is divided by its largest off-diagonal entry. Independent
@@ -28,13 +28,13 @@ Gaussian edge noise is generated symmetrically, with standard deviation
 `0.06 + 0.12 × normalized template weight`. The planted group-A increase is
 1.6 noise standard deviations on three edges in layers 3–5. The simulation uses
 seed 7 by default. Synthetic weights are arbitrary signed values, not streamline
-probabilities or a biophysical model of time-resolved connectivity.
+probabilities or a biophysical model of frequency-resolved connectivity.
 
 Run the demo with its default right-tailed independent-groups test, threshold 3,
 extent, 9,999 permutations and permutation seed 1. The output records both the
 simulation provenance and analysis settings. A significant component supports
 component-level inference; its membership can extend beyond the planted nodes
-because of random noise. Individual nodes, edges and time points do not acquire
+because of random noise. Individual nodes, edges and frequencies do not acquire
 their own corrected significance from membership.
 
 ## Reproduce the template

@@ -1,7 +1,7 @@
 %% Layer-wise NBS versus Multiplex-NBS (MATLAB)
-% Layer-wise NBS keeps components within each time window and corrects across
-% all windows at once; Multiplex-NBS lets a component continue across
-% neighbouring windows. Choose one method in advance: running both and
+% Layer-wise NBS keeps components within each frequency bin and corrects across
+% all bins at once; Multiplex-NBS lets a component continue across
+% neighbouring bins. Choose one method in advance: running both and
 % keeping the better result adds comparisons the correction does not cover.
 % Classic NBS on a single network is available in Python (classic_nbs) and
 % in the desktop app.
@@ -22,4 +22,4 @@ for m = 1:size(methods, 1)
         disp(result.significant(:, {'id', 'nNodes', 'freqMin', 'freqMax', 'extent', 'p_FWE'}))
     end
 end
-% freqMin and freqMax are layer indices; result.axis.values converts them to ms.
+% freqMin and freqMax are layer indices; result.axis.values converts them to Hz.

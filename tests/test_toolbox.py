@@ -27,7 +27,7 @@ class PublicApiTests(unittest.TestCase):
 
     def test_planted_effect_is_recovered_by_multiplex(self):
         best = m.components(self.result, significant_only=True)[0]
-        self.assertIn(100.0, best["axis_values"])
+        self.assertIn(8.0, best["axis_values"])
         self.assertTrue(best["significant"])
         self.assertEqual(best["direction"], "positive")
         self.assertEqual(len(best["regions"]), best["n_regions"])
@@ -103,6 +103,13 @@ class PublicApiTests(unittest.TestCase):
         for plot in (m.plot_layer_profile, m.plot_membership, m.plot_null_distribution):
             with self.subTest(plot=plot.__name__):
                 self.assertTrue(plot(self.result).has_data() or plot.__name__ == "plot_membership")
+
+    def test_brain_demo_layers_are_frequencies(self):
+        truth = self.demo["demo_info"]["ground_truth"]
+        self.assertEqual((str(self.demo["axis_name"]), str(self.demo["axis_unit"])), ("Frequency", "Hz"))
+        self.assertEqual(self.demo["axis_values"].tolist(), [4, 6, 8, 10, 12, 14, 16, 18])
+        planted = [self.demo["axis_values"].tolist()[k - 1] for k in truth["layer_bins_1based"]]
+        self.assertEqual((planted, truth["axis_unit"]), (truth["axis_values"], "Hz"))
 
     def test_command_line(self):
         from multiplex_nbs.__main__ import main

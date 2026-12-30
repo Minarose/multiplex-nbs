@@ -133,8 +133,8 @@ MNBS_LOAD_DEMO Load a bundled practice dataset (all observations simulated).
   Inputs
     name  'brain-network' (default): 32 nodes of an open human structural
                 connectome with MNI coordinates, 40 simulated participants in
-                two groups, 8 time windows (0-350 ms); group 1 is higher
-                along a left sensorimotor-parietal chain at 100-200 ms.
+                two groups, 8 frequency bins (4-18 Hz); group 1 is higher
+                along a left sensorimotor-parietal chain at 8-12 Hz.
           'two-sample', 'paired', 'glm': 12 abstract nodes, 8 frequency
                 bins (4-18 Hz), one study design each.
 

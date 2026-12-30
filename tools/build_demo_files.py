@@ -14,9 +14,9 @@ from multiplex_nbs import load_demo
 
 root = Path(__file__).resolve().parents[1]
 DESCRIPTIONS = {
-    "brain-network": "32 regions of an open human structural connectome (Skoch et al., 2022) with AAL centroids in "
-                     "MNI mm; 40 simulated participants in two groups; 8 time windows (0-350 ms). Group 1 "
-                     "(Simulated A) is higher along a left sensorimotor-parietal chain at 100-200 ms.",
+    "brain-network": "32 nodes of an open human structural connectome (Skoch et al., 2022) with AAL centroids in "
+                     "MNI mm; 40 simulated participants in two groups; 8 frequency bins (4-18 Hz). Group 1 "
+                     "(Simulated A) is higher along a left sensorimotor-parietal chain at 8-12 Hz.",
     "two-sample": "12 nodes, 40 simulated participants in two groups, 8 frequency bins (4-18 Hz). "
                   "Group 1 is higher along nodes 1-4 at 8-12 Hz.",
     "paired": "20 simulated participants in two conditions (group holds pair IDs; the first observation of each "
