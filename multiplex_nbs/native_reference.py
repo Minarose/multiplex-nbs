@@ -146,7 +146,7 @@ def reference_page(app, parent, topic):
             "Freedman–Lane permutation accommodates nuisance regressors by permuting residuals from a reduced GLM. "
             "Validity depends on the error structure and exchangeability assumptions.",
         ))
-        section(parent, "Example", "In the demonstration dataset, Classic NBS at 100 ms identified a component "
+        section(parent, "Example", "In the demonstration dataset, Classic NBS at 8 Hz identified a component "
                 "containing 3 edges connecting 4 nodes (intensity = 8.36, FWE-corrected p = 0.0001; primary "
                 "threshold = 3, 9,999 permutations).")
     elif topic == "inputs":

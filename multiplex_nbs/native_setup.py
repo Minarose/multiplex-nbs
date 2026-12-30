@@ -36,13 +36,13 @@ TAILS = {"right": "Positive", "left": "Negative", "both": "Both signs"}
 ADJACENCY = {"consecutive": "Connect adjacent layers", "independent": "Keep layers separate"}
 RESAMPLING = {"auto": "Automatic", "freedman-lane": "Freedman–Lane residuals",
               "rowshuffle": "Shuffle observation rows"}
-DEMOS = {"brain-network": "Brain network over time",
+DEMOS = {"brain-network": "Brain network across frequencies",
          "two-sample": "Two independent groups", "paired": "Paired conditions",
          "glm": "Groups with a covariate (GLM)"}
 DEMO_NOTES = {
     "brain-network": ("32 nodes from an open human structural connectome, with MNI coordinates so the brain "
-                      "view works. 40 simulated participants in two groups, 8 time windows from 0 to 350 ms. "
-                      "Group A is higher along a left sensorimotor–parietal chain at 100–200 ms."),
+                      "view works. 40 simulated participants in two groups, 8 frequency bins from 4 to 18 Hz. "
+                      "Group A is higher along a left sensorimotor–parietal chain at 8–12 Hz."),
     "two-sample": ("12 nodes, 40 synthetic participants in two groups of 20, 8 frequency bins from 4 to 18 Hz. "
                    "The first group is higher along a chain of nodes 1–4 at 8–12 Hz."),
     "paired": ("20 synthetic participants measured in two conditions (40 observations), 12 nodes, 8 frequency "
@@ -459,7 +459,7 @@ def _open_panel(app, parent):
 
 
 DEMO_FACTS = {
-    "brain-network": "32 nodes · 40 participants in two groups · 8 time windows · brain coordinates",
+    "brain-network": "32 nodes · 40 participants in two groups · 8 frequency bins · brain coordinates",
     "two-sample": "12 nodes · 40 participants in two groups · 8 frequency bins",
     "paired": "12 nodes · 20 participants × 2 conditions · 8 frequency bins",
     "glm": "12 nodes · 40 participants · 8 frequency bins · design matrix with a covariate",
@@ -591,7 +591,7 @@ def model_page(app, parent):
     model = _fields(parent)
     mode_widget = _combo(model, mode_var, method_choices)
     _field(model, 0, "Method", mode_widget)
-    mode_note = ttk.Label(model, style="Muted.TLabel", wraplength=520, justify="left")
+    mode_note = ttk.Label(model, style="Muted.TLabel", wraplength=490, justify="left")
     mode_note.grid(row=1, column=1, sticky="w", pady=(0, 10))
     layer_widget = _combo(model, layer, layer_options)
     layer_caption = _field(model, 2, f"{axis['name']} layer", layer_widget)

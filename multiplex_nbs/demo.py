@@ -37,13 +37,13 @@ def make_brain_demo(seed=7):
         weights[:subjects // 2, a, b, 2:5] += 1.6 * noise_scale[a, b]
         weights[:, b, a, :] = weights[:, a, b, :]
     info = {
-        "title": "Open connectome · simulated time-course study",
+        "title": "Open connectome · simulated frequency study",
         "source_url": provenance["source_url"],
         "paper_url": provenance["paper_url"],
         "citation": provenance["citation"],
         "license": provenance["license"],
         "license_url": provenance["license_url"],
-        "simulation_note": "The 32-node baseline is derived from an openly licensed human structural connectome. All 40 observations, group labels, time layers and group effects are simulated; this is not an empirical group comparison.",
+        "simulation_note": "The 32-node baseline is derived from an openly licensed human structural connectome. All 40 observations, group labels, frequency layers and group effects are simulated; this is not an empirical group comparison.",
         "template_modifications": provenance["modifications"],
         "node_coordinates": "AAL region centroids in MNI mm (Tzourio-Mazoyer et al., 2002); see aal_centroids_mni.json. They locate each node for display and are not part of the source connectome.",
         "seed": int(seed),
@@ -53,8 +53,8 @@ def make_brain_demo(seed=7):
             "edges_1based": [[a + 1, b + 1] for a, b in edges],
             "source_aal_edges_1based": [list(edge) for edge in source_edges],
             "layer_bins_1based": [3, 4, 5],
-            "axis_values": [100, 150, 200],
-            "axis_unit": "ms",
+            "axis_values": [8, 10, 12],
+            "axis_unit": "Hz",
             "note": "The recovered component may include nodes added by noise. Component significance does not establish significance at every displayed node, edge, or layer.",
         },
         "suggested_config": {"design": "two-sample", "threshold": 3, "tail": "right", "metric": "extent", "n_perm": 9999, "seed": 1, "alpha": .05},
@@ -65,8 +65,8 @@ def make_brain_demo(seed=7):
         "node_labels": labels,
         "node_coordinates": np.array(centroids["coordinates_mm"]),
         "coordinate_space": "MNI (mm)",
-        "axis_name": np.array("Time"),
-        "axis_unit": np.array("ms"),
-        "axis_values": np.arange(layers) * 50,
+        "axis_name": np.array("Frequency"),
+        "axis_unit": np.array("Hz"),
+        "axis_values": 4 + 2 * np.arange(layers),
         "demo_info_json": np.array(json.dumps(info, ensure_ascii=False)),
     }

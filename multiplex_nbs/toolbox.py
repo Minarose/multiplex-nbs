@@ -175,8 +175,8 @@ def load_demo(name="brain-network", seed=7):
     name : {"brain-network", "two-sample", "paired", "glm"}
         ``"brain-network"``: 32 nodes of an open human structural connectome
         (Škoch et al., 2022) with MNI coordinates; 40 simulated participants in two
-        groups; 8 time windows (0–350 ms). Group A is higher along a left
-        sensorimotor–parietal chain at 100–200 ms.
+        groups; 8 frequency bins (4–18 Hz). Group A is higher along a left
+        sensorimotor–parietal chain at 8–12 Hz.
         ``"two-sample"``, ``"paired"``, ``"glm"``: 12 abstract nodes, 8 frequency bins
         (4–18 Hz), with a planted effect on nodes 1–4 at 8–12 Hz, illustrating each
         study design.

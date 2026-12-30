@@ -3,14 +3,14 @@
 % bundled brain demo and runs Multiplex-NBS.
 %
 % The demo is an open human structural connectome (32 nodes) with 40
-% simulated participants in two groups and 8 time windows (0-350 ms).
+% simulated participants in two groups and 8 frequency bins (4-18 Hz).
 % Group 1 was simulated to be higher along a left sensorimotor-parietal
-% chain at 100-200 ms.
+% chain at 8-12 Hz.
 
 addpath(fullfile(pwd, 'matlab'));
 
 d = mnbs_load_demo('brain-network');
-fprintf('%d observations, %d nodes, %d time windows\n', ...
+fprintf('%d observations, %d nodes, %d frequency bins\n', ...
     numel(d.W), size(d.W{1}, 1), size(d.W{1}, 3));
 
 % Choose the threshold, tail and component measure before looking at results.
@@ -19,7 +19,7 @@ opts = struct( ...
     't0', 3, ...                       % primary threshold on the t statistic
     'tail', 'right', ...               % group 1 > group 2
     'clusterMetric', 'extent', ...     % component size = nodes summed across layers
-    'layerAdjacency', 'consecutive', ...% Multiplex-NBS: link a node to itself over time
+    'layerAdjacency', 'consecutive', ...% Multiplex-NBS: link a node to itself across bins
     'nPerm', 999, 'rngSeed', 1, ...
     'axisName', d.axisName, 'axisUnit', d.axisUnit, 'axisValues', d.axisValues);
 

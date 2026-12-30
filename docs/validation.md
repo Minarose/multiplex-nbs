@@ -47,9 +47,9 @@ dependence or partial alternatives. Settings and results: [null-calibration.json
 ## Demo recovery
 
 On the brain demo (threshold 3, seed 1), multiplex NBS finds one component with an
-extent of 15 nodes across layers (5 distinct nodes), spanning 100–250 ms around the planted 100–200 ms chain; classic
-NBS at 100 ms finds a 3-edge component. This shows the pipeline recovers a strong planted
-effect; it is not an estimate of power. The extra time point illustrates why component
+extent of 15 nodes across layers (5 distinct nodes), spanning 8–14 Hz around the planted 8–12 Hz chain; classic
+NBS at 8 Hz finds a 3-edge component. This shows the pipeline recovers a strong planted
+effect; it is not an estimate of power. The extra frequency illustrates why component
 membership does not give a precise effect boundary.
 
 ## MATLAB
